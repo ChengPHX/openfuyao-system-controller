@@ -462,7 +462,7 @@ function modify_kubernetes_manifests() {
         info_log "control plane nodes: $unique_nodes"
     fi
 
-    length=${#unique_nodes}
+    length=${#unique_nodes[@]}
     # 如果只有一个master节点则为当前执行节点，不调度job，改为直接修改
     if [ "$length" -eq 1 ]; then
         modify_kubernetes_manifests_single_node
@@ -470,7 +470,7 @@ function modify_kubernetes_manifests() {
     fi
     # 如果有多个master节点，调度job去改
     save_webhook_config_yaml_to_cm
-    modify_kubernetes_manifests_multi_node unique_nodes
+    modify_kubernetes_manifests_multi_node "${unique_nodes[@]}"
 }
 
 # 记录webhook-config.yaml到configmap中，方便调度job去获取
@@ -488,9 +488,8 @@ function modify_kubernetes_manifests_multi_node() {
     for node_name in $nodes_name; do
         # todo 当前节点不调度job，改为直接修改，其他节点调度job去修改
         info_log "modify kubernetes manifests on node $node_name"
-        kubectl label nodes "$node_name" openfuyao.io/${node_name}=${node_name}
+        kubectl label nodes "$node_name" openfuyao.io/"${node_name}"="${node_name}"
 
-        # todo 容忍污点，允许调度到master节点
         # create initContainer job yaml
         cat <<EOF > modify-${node_name}.yaml
         apiVersion: batch/v1
@@ -505,7 +504,7 @@ function modify_kubernetes_manifests_multi_node() {
                 openfuyao.io/${node_name}: ${node_name}
               containers:
               - name: modify-manifests-${node_name}
-                image: ${REGISTRY}/openfuyao-system-controller:v0.4
+                image: ${REGISTRY}/openfuyao-system-controller:latest
                 imagePullPolicy: IfNotPresent
                 command:
                   - /bin/sh
@@ -707,7 +706,7 @@ function generate_oauth_webhook_tls_cert() {
     local cur_path=$(pwd)
     mkdir -p "${OAUTH_WEBHOOK_CHART_PATH}"
     cd "${OAUTH_WEBHOOK_CHART_PATH}"  || fatal_log "Failed to change directory to ${OAUTH_WEBHOOK_CHART_PATH}"
-    sudo jq ".signing.default.expiry = \"$OAUTH_CERTS_EXPIRATION_TIME\"" ./resource/oauth-webhook/server-signing-config.json > oauthtmpfile.json && mv oauthtmpfile.json ./resource/oauth-webhook/server-signing-config.json -f
+    sudo jq ".signing.default.expiry = \"$OAUTH_CERTS_EXPIRATION_TIME\"" ../resource/oauth-webhook/server-signing-config.json > oauthtmpfile.json && mv oauthtmpfile.json ../resource/oauth-webhook/server-signing-config.json -f
 
     # 生成 oauth-webhook 的私钥
     cat <<EOF | sudo cfssl genkey - | sudo cfssljson -bare server
@@ -755,7 +754,7 @@ EOF
 
     kubectl get csr oauth-webhook.${OPENFUYAO_SYSTEM_NAMESPACE} -o jsonpath='{.spec.request}' | \
       base64 --decode | \
-      sudo cfssl sign -ca ca.pem -ca-key ca-key.pem -config ./resource/oauth-webhook/server-signing-config.json - | \
+      sudo cfssl sign -ca ca.pem -ca-key ca-key.pem -config ../resource/oauth-webhook/server-signing-config.json - | \
       sudo cfssljson -bare ca-signed-server
 
     # 在 API 对象的状态中填充签名证书
@@ -937,6 +936,7 @@ function install_web_terminal_service() {
 
     helm install "${WEB_TERMINAL_SERVICE_RELEASE_NAME}" "${web_terminal_service_chart_path}" -n "${OPENFUYAO_SYSTEM_NAMESPACE}" \
         --set image.repository="${REGISTRY}"/web-terminal-service,image.tag="${WEB_TERMINAL_SERVICE_IMAGE_TAG}" \
+        --set kubectlImage.imagePath="${REGISTRY}"/kubectl-openfuyao:latest \
         --set image.busyBox="${BUSY_BOX_IMAGE}"
 }
 
@@ -947,6 +947,8 @@ function install_ingress_nginx() {
     fi
 
     info_log "Start installing ingress-nginx"
+    create_namespace "${INGRESS_NGINX_NAMESPACE}"
+    create_ingress_nginx_tls_secret
     sudo sed -i "s|${FUYAO_RGISTRY}|${REGISTRY}|g" ./resource/ingress-nginx/ingress-nginx.yaml
     kubectl create -f ./resource/ingress-nginx/ingress-nginx.yaml
     info_log "success install ingress-nginx"
@@ -1035,8 +1037,11 @@ function is_ingress_nginx_running() {
 
 function create_namespace() {
     local namespace=$1
-    if ! kubectl get namespace | grep -q "${namespace}"; then
-        kubectl create namespace "${namespace}"
+    if kubectl get namespace "$namespace" >/dev/null 2>&1; then
+        info_log "namespace $namespace already exists"
+    else
+        kubectl create namespace "$namespace"
+        info_log "create namespace $namespace success"
     fi
 }
 
@@ -1305,7 +1310,6 @@ main(){
     install_cfssl
     create_root_ca
     add_helm_repo
-    create_ingress_nginx_tls_secret
     install_ingress_nginx
     install_console_website
     install_helm_chart_repository
