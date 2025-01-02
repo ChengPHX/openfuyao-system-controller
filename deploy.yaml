@@ -25,7 +25,7 @@ spec:
       hostPID: true
       initContainers:
         - name: installer
-          image: openfuyao-system-controller:v0.1
+          image: openfuyao-system-controller:latest
           imagePullPolicy: IfNotPresent
           securityContext:
             privileged: true
@@ -87,7 +87,7 @@ spec:
               value: "harbor.openfuyao.com/openfuyao"
           securityContext:
             privileged: true
-          image: openfuyao-system-controller:v0.1
+          image: openfuyao-system-controller:latest
           imagePullPolicy: IfNotPresent
           command:
             - /bin/sh
