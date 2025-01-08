@@ -1327,6 +1327,7 @@ main(){
     fi
     # todo 添加参数校验，给参数默认值
 
+    set_kubeconfig
     kubectl create ns "${OPENFUYAO_SYSTEM_NAMESPACE}"
     install_yq
     install_jq
@@ -1334,7 +1335,6 @@ main(){
     install_cfssl
     create_root_ca
     add_helm_repo
-    set_kubeconfig
     install_ingress_nginx
     install_console_website
     install_helm_chart_repository
