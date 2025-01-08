@@ -26,6 +26,9 @@ RUN cd /home/openfuyao-system/amd64-bin && wget https://openfuyao.obs.cn-north-4
 RUN cd /home/openfuyao-system/arm64-bin && wget https://openfuyao.obs.cn-north-4.myhuaweicloud.com/jqlang/jq/releases/download/v1.7.1/jq-linux-arm64
 RUN cd /home/openfuyao-system/amd64-bin && wget https://openfuyao.obs.cn-north-4.myhuaweicloud.com/jqlang/jq/releases/download/v1.7.1/jq-linux-amd64
 
+RUN cd /home/openfuyao-system/arm64-bin && wget https://openfuyao.obs.cn-north-4.myhuaweicloud.com/helm/releases/download/v3.14.2/helm-v3.14.2-linux-amd64.tar.gz
+RUN cd /home/openfuyao-system/amd64-bin && wget https://openfuyao.obs.cn-north-4.myhuaweicloud.com/helm/releases/download/v3.14.2/helm-v3.14.2-linux-arm64.tar.gz
+
 RUN cd /home/openfuyao-system/arm64-bin && wget https://openfuyao.obs.cn-north-4.myhuaweicloud.com/cloudflare/cfssl/releases/download/v1.6.4/cfssl-certinfo_1.6.4_linux_arm64
 RUN mv /home/openfuyao-system/arm64-bin/cfssl-certinfo_1.6.4_linux_arm64 /home/openfuyao-system/arm64-bin/cfssl-certinfo_linux_arm64
 RUN cd /home/openfuyao-system/amd64-bin && wget https://openfuyao.obs.cn-north-4.myhuaweicloud.com/cloudflare/cfssl/releases/download/v1.6.4/cfssl-certinfo_1.6.4_linux_amd64
