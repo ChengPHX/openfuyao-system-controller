@@ -15,6 +15,7 @@ source ./log.sh
 source ./consts.sh
 source ./preinstall.sh
 
+OS=$(echo `uname`|tr '[:upper:]' '[:lower:]')
 ARCH=$(uname -m)
 case $ARCH in
     x86_64) ARCH="amd64";;
@@ -1175,6 +1176,27 @@ function add_helm_repo() {
     info_log "add helm repo ${OPENFUYAO_REPO} success"
 }
 
+function set_kubeconfig() {
+    if [ -f "/etc/kubernetes/admin.conf" ]; then
+        export KUBECONFIG="/etc/kubernetes/admin.conf"
+        return
+    fi
+    # todo 添加从secret中获取kubeconfig
+    fatal_log "failed to set kubeconfig"
+}
+
+function install_helm() {
+    if command -v helm >/dev/null 2>&1; then
+        info_log "helm already installed"
+        return
+    fi
+
+    info_log "Start installing helm"
+    sudo tar -zxvf ./${ARCH}-bin/helm-v3.14.2-"${OS}"-${ARCH}.tar.gz
+    sudo mv "${OS}"-$ARCH/helm /usr/local/bin/helm
+    info_log "success install helm"
+}
+
 function usage() {
     echo "see source file"
 }
@@ -1289,6 +1311,7 @@ main(){
     if [ -z "${REGISTRY}" ];then
         REGISTRY="${FUYAO_RGISTRY}"
     fi
+    REGISTRY="${REGISTRY%/}"
     BUSY_BOX_IMAGE="${REGISTRY}/busybox/busybox:1.36.1"
 
     if [ -z "${ENABLE_HTTPS}" ];then
@@ -1307,9 +1330,11 @@ main(){
     kubectl create ns "${OPENFUYAO_SYSTEM_NAMESPACE}"
     install_yq
     install_jq
+    install_helm
     install_cfssl
     create_root_ca
     add_helm_repo
+    set_kubeconfig
     install_ingress_nginx
     install_console_website
     install_helm_chart_repository
