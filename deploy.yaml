@@ -21,11 +21,36 @@ spec:
       labels:
         app: openfuyao-system-controller
     spec:
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - key: kubernetes.io/os
+                    operator: In
+                    values:
+                      - linux
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 10
+              preference:
+                matchExpressions:
+                  - key: node-role.kubernetes.io/master
+                    operator: Exists
+            - weight: 20
+              preference:
+                matchExpressions:
+                  - key: node-role.kubernetes.io/control-plane
+                    operator: Exists
+      tolerations:
+        - key: "node-role.kubernetes.io/master"
+          effect: "NoSchedule"
+        - key: "node-role.kubernetes.io/control-plane"
+          effect: "NoSchedule"
       hostNetwork: true
       hostPID: true
       initContainers:
         - name: installer
-          image: openfuyao-system-controller:latest
+          image: harbor.openfuyao.com/openfuyao/openfuyao-system-controller:latest
           imagePullPolicy: IfNotPresent
           securityContext:
             privileged: true
@@ -87,7 +112,7 @@ spec:
               value: "harbor.openfuyao.com/openfuyao"
           securityContext:
             privileged: true
-          image: openfuyao-system-controller:latest
+          image: harbor.openfuyao.com/openfuyao/openfuyao-system-controller:latest
           imagePullPolicy: IfNotPresent
           command:
             - /bin/sh
