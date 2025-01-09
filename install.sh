@@ -1185,6 +1185,17 @@ function set_kubeconfig() {
     fatal_log "failed to set kubeconfig"
 }
 
+function create_default_user() {
+    if kubectl get users admin >/dev/null 2>&1; then
+        info_log "default user admin already exists"
+        return
+    fi
+
+    info_log "create default user admin"
+    kubectl apply -f ./resource/user-manager/default-user.yaml
+    info_log "default user admin created"
+}
+
 function install_helm() {
     if command -v helm >/dev/null 2>&1; then
         info_log "helm already installed"
@@ -1348,6 +1359,7 @@ main(){
     install_oauth_webhook_and_oauth_server
     install_user_management_operator
     install_web_terminal_service
+    create_default_user
 
     ./postinstall.sh
 }
