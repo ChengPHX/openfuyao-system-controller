@@ -455,7 +455,7 @@ function modify_kubernetes_manifests() {
 
     control_plane_nodes=$(kubectl get nodes -l node-role.kubernetes.io/control-plane -o custom-columns='NAME:.metadata.name' | awk 'NR > 1')
     master_nodes=$(kubectl get nodes -l node-role.kubernetes.io/master -o custom-columns='NAME:.metadata.name' | awk 'NR > 1')
-    merged_nodes=$(echo -e "$control_plane_nodes\n$master_nodes")
+    merged_nodes=$(echo -e "$control_plane_nodes\n$master_nodes" | sed '/^\s*$/d')
     if [ -z "$merged_nodes" ]; then
         fatal_log "not found control plane nodes"
     else
@@ -463,9 +463,9 @@ function modify_kubernetes_manifests() {
         info_log "control plane nodes: $unique_nodes"
     fi
 
-    length=${#unique_nodes[@]}
+    node_count=$(echo "$unique_nodes" | wc -l)
     # 如果只有一个master节点则为当前执行节点，不调度job，改为直接修改
-    if [ "$length" -eq 1 ]; then
+    if [ "$node_count" -eq 1 ]; then
         modify_kubernetes_manifests_single_node
         return
     fi
