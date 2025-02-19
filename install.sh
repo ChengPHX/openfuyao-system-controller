@@ -439,7 +439,7 @@ function install_oauth_webhook_and_oauth_server() {
 
     local signing_key=$(openssl rand -base64 32)
     local encryption_key=$(openssl rand -base64 32)
-    local jwt_private_key=$(openssl rand -base64 64)
+    local jwt_private_key=$(openssl rand -base64 64 | tr -d '\n')
     info_log "generate signing encryption jwt_private"
     if [ -z "${OAUTH_WEBHOOK_INSTALLED}" ] || [ -z "${OAUTH_SERVER_INSTALLED}" ]; then
         # 为保证oauth-webhook与oauth-server jwt_private_key 值一样，如果一个组件已经安装，那么先卸载再全部重新安装
