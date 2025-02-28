@@ -405,10 +405,7 @@ EOF
 function generate_harbor_local_tls() {
     info_log "create local-harbor ca"
     create_service_cert "${LOCAL_HARBOR}" "${LOCAL_HARBOR}" "${LOCAL_HARBOR}.${OPENFUYAO_SYSTEM_NAMESPACE}" "${LOCAL_HARBOR}.${OPENFUYAO_SYSTEM_NAMESPACE}.${DNS_3_SUFFIX}" "${LOCAL_HARBOR}.${OPENFUYAO_SYSTEM_NAMESPACE}.${DNS_4_SUFFIX}"
-#    sudo yq e ".data.\"tls.crt\" = \"$(cat ./${FUYAO_CERTS_PATH}/${LOCAL_HARBOR}/${LOCAL_HARBOR}.crt | base64)\"" -i ./resource/helm-chart-repository/harbor-local-tls.yaml
-#    sudo yq e ".data.\"tls.key\" = \"$(cat ./${FUYAO_CERTS_PATH}/${LOCAL_HARBOR}/${LOCAL_HARBOR}.key | base64)\"" -i ./resource/helm-chart-repository/harbor-local-tls.yaml
-#    kubectl apply -f ./resource/helm-chart-repository/harbor-local-tls.yaml
-     kubectl create secret generic harbor-local-tls -n "${OPENFUYAO_SYSTEM_NAMESPACE}" \
+    kubectl create secret generic harbor-local-tls -n "${OPENFUYAO_SYSTEM_NAMESPACE}" \
         --from-file=tls.key=./"${FUYAO_CERTS_PATH}"/"${LOCAL_HARBOR}"/"${LOCAL_HARBOR}".key \
         --from-file=tls.crt=./"${FUYAO_CERTS_PATH}"/"${LOCAL_HARBOR}"/"${LOCAL_HARBOR}".crt \
     info_log "created local-harbor tls"
@@ -493,7 +490,6 @@ function modify_kubernetes_manifests_multi_node() {
     local kube_apiserver_manifest_path="/etc/kubernetes/manifests/kube-apiserver.yaml"
 
     for node_name in $nodes_name; do
-        # todo 当前节点不调度job，改为直接修改，其他节点调度job去修改
         info_log "modify kubernetes manifests on node $node_name"
         kubectl label nodes "$node_name" openfuyao.io/"${node_name}"="${node_name}"
 
@@ -889,11 +885,7 @@ function install_application_management_service() {
         fatal_log "application_management_service chart not found"
     fi
 
-    if [ "${ENABLE_HTTPS}" == "true" ]; then
-        install_application_management_service_disable_https
-    else
-        install_application_management_service_disable_https
-    fi
+    install_application_management_service_disable_https
 }
 
 function install_application_management_service_disable_https() {
@@ -904,8 +896,8 @@ function install_application_management_service_disable_https() {
         --set images.oauthProxy.tag="${OAUTH_PROXY_IMAGE_TAG}" \
         --set images.core.repository="${REGISTRY}"/application-management-service \
         --set images.core.tag="${APPLICATION_MANAGEMENT_SERVICE_IMAGE_TAG}" \
-        --set images.core.busyBox="${BUSY_BOX_IMAGE}" \
-        --set image.busyBox="${BUSY_BOX_IMAGE}"
+        --set images.busyBox.repository="${BUSY_BOX_REPOSITORY}" \
+        --set images.busyBox.tag="${BUSY_BOX_IMAGE_TAG}"
 }
 
 function install_user_management_operator() {
