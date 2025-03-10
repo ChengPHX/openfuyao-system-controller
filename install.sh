@@ -867,7 +867,8 @@ function install_plugin_management_service_disable_https() {
         --set enableOAuth=true \
         --set images.core.repository="${REGISTRY}"/plugin-management-service \
         --set images.core.tag="${PLUGIN_MANAGEMENT_SERVICE_IMAGE_TAG}" \
-        --set images.core.busyBox="${BUSY_BOX_IMAGE}" \
+        --set images.busyBox.repository="${BUSY_BOX_REPOSITORY}" \
+        --set images.busyBox.tag="${BUSY_BOX_IMAGE_TAG}" \
         --set images.oauthProxy.repository="${REGISTRY}"/oauth-proxy \
         --set images.oauthProxy.tag="${OAUTH_PROXY_IMAGE_TAG}"
 }
