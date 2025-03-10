@@ -1352,8 +1352,8 @@ main(){
     install_console_service
     install_marketplace_service
     install_application_management_service
-    install_plugin_management_service
     install_oauth_webhook_and_oauth_server
+    install_plugin_management_service
     install_user_management_operator
     install_web_terminal_service
     create_default_user
