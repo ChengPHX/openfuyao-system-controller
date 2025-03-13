@@ -11,10 +11,18 @@
 # See the Mulan PSL v2 for more details.
 ###############################################################
 
+LOG_PATH="/var/log/openfuyao-system-controller"
+INSTALLER_LOG="${LOG_PATH}/openfuyao-system-controller.log"
+
 function _log() {
 	local prefix="$1"
 	shift
 	echo "$(date +"[%Y-%m-%d %H:%M:%S,%N]") [${prefix}] $*"
+
+	if [ -d ${LOG_PATH} ]; then
+	    mkdir -p ${LOG_PATH}
+	fi
+  echo "$(date +"[%Y-%m-%d %H:%M:%S,%N]") [${prefix}] $*" >> ${INSTALLER_LOG}
 }
 
 function info_log () {
