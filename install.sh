@@ -585,7 +585,7 @@ function modify_kubernetes_manifests_multi_node() {
                     chmod +x /home/openfuyao-system/amd64-bin/yq_linux_amd64
                     chmod +x /home/openfuyao-system/arm64-bin/yq_linux_arm64
                     /home/openfuyao-system/arm64-bin/yq_linux_arm64 -h > /etc/kubernetes/yq_linux_arm64.log 2>&1
-                    if grep -q "synatx error" /etc/kubernetes/yq_linux_arm64.log; then
+                    if grep -q "syntax error" /etc/kubernetes/yq_linux_arm64.log; then
                         echo "use yq_linux_amd64"
                         mv -f /home/openfuyao-system/amd64-bin/yq_linux_amd64 /usr/local/bin/yq
                     else
