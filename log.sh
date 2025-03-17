@@ -19,8 +19,9 @@ function _log() {
 	shift
 	echo "$(date +"[%Y-%m-%d %H:%M:%S,%N]") [${prefix}] $*"
 
-	if [ -d ${LOG_PATH} ]; then
+	if [ ! -f ${INSTALLER_LOG} ]; then
 	    mkdir -p ${LOG_PATH}
+	    touch ${INSTALLER_LOG}
 	fi
   echo "$(date +"[%Y-%m-%d %H:%M:%S,%N]") [${prefix}] $*" >> ${INSTALLER_LOG}
 }
