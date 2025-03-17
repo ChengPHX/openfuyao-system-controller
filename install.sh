@@ -202,11 +202,74 @@ function install_kube_prometheus() {
         pki_path="/etc/kubernetes/pki"
     fi
 
-    kubectl create secret generic etcd-certs \
-      --from-file=ca.crt=${pki_path}/etcd/ca.crt \
-      --from-file=etcd.crt=${pki_path}/etcd/peer.crt \
-      --from-file=etcd.key=${pki_path}/etcd/peer.key \
-      --namespace="${MONITOR_NAMESPACE}"
+    if [ -d "${pki_path}/etcd" ]; then
+        kubectl create secret generic etcd-certs \
+              --from-file=ca.crt=${pki_path}/etcd/ca.crt \
+              --from-file=etcd.crt=${pki_path}/etcd/peer.crt \
+              --from-file=etcd.key=${pki_path}/etcd/peer.key \
+              --namespace="${MONITOR_NAMESPACE}"
+    else
+      control_plane_nodes=$(kubectl get nodes -l node-role.kubernetes.io/control-plane -o custom-columns='NAME:.metadata.name' | awk 'NR > 1')
+      master_nodes=$(kubectl get nodes -l node-role.kubernetes.io/master -o custom-columns='NAME:.metadata.name' | awk 'NR > 1')
+      merged_nodes=$(echo -e "$control_plane_nodes\n$master_nodes" | sed '/^\s*$/d')
+      node_name=""
+      for merged_node in $merged_nodes; do
+        node_name=$merged_node
+      done
+      kubectl label nodes "$node_name" openfuyao.io/"${node_name}"="${node_name}"
+      cat <<EOF > etce-certs-secret-${node_name}.yaml
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: create-etcd-certs-secret-${node_name}
+  namespace: ${OPENFUYAO_SYSTEM_CONTROLLER_NAMESPACE}
+spec:
+  template:
+    spec:
+      nodeSelector:
+        openfuyao.io/${node_name}: ${node_name}
+      containers:
+      - name: create-etcd-certs-secret-${node_name}
+        image: ${REGISTRY}/openfuyao-system-controller:latest
+        imagePullPolicy: IfNotPresent
+        command:
+          - /bin/sh
+          - -c
+          - |
+            set -e
+            if [ ! -d "${pki_path}/etcd" ]; then
+                echo "pki_path is not exist, skip creating etcd-certs secret"
+                exit 1
+            fi
+            kubectl create secret generic etcd-certs \
+                          --from-file=ca.crt=${pki_path}/etcd/ca.crt \
+                          --from-file=etcd.crt=${pki_path}/etcd/peer.crt \
+                          --from-file=etcd.key=${pki_path}/etcd/peer.key \
+                          --namespace="${MONITOR_NAMESPACE}"
+            echo "etcd-certs secret created successfully"
+        volumeMounts:
+        - name: etc
+          mountPath: /etc
+        - name: usr
+          mountPath: /usr
+        - name: root
+          mountPath: /root
+      restartPolicy: OnFailure
+      volumes:
+      - name: etc
+        hostPath:
+          path: /etc
+      - name: usr
+        hostPath:
+          path: /usr
+      - name: root
+        hostPath:
+          path: /root
+EOF
+      kubectl apply -f ./etce-certs-secret-${node_name}.yaml
+      kubectl wait --for=condition=complete job/create-etcd-certs-secret-${node_name} -n "${OPENFUYAO_SYSTEM_CONTROLLER_NAMESPACE}" --timeout=1800s
+    fi
+
     kubectl apply -f ./resource/kube-prometheus/kubernetes-components-service/
     info_log "Completing the installation of kube-prometheus service"
 
@@ -513,38 +576,63 @@ function modify_kubernetes_manifests_multi_node() {
                   - /bin/sh
                   - -c
                   - |
-                    set -e
                     if [ ! -f "${kube_apiserver_manifest_path}" ]; then
                         echo "kube-apiserver.yaml not found in ${kube_apiserver_manifest_path}"
                         exit 1
                     fi
 
-                    if command -v yq >/dev/null 2>&1; then
-                        echo "yq already installed"
+                    echo "Start installing yq"
+                    mv /home/openfuyao-system/amd64-bin/yq_linux_amd64 /usr/local/bin/yq_linux_amd64
+                    mv /home/openfuyao-system/arm64-bin/yq_linux_arm64 /usr/local/bin/yq_linux_arm64
+                    chmod +x /usr/local/bin/yq_linux_arm64
+                    chmod +x /usr/local/bin/yq_linux_amd64
+                    echo "yq installed"
+
+                    mkdir -p /opt/openFuyao/yq
+                    yq_linux_arm64 -h > /opt/openFuyao/yq/yq_linux_arm64.log 2>&1
+                    if grep -q "cannot execute binary file" /opt/openFuyao/yq/yq_linux_arm64.log; then
+                        echo "use yq_linux_amd64"
+                        echo "write cert to webhook directory"
+                        mkdir -p "${FUYAO_WEBHOOK_PATH}"
+                        kubectl get configmap ${OAUTH_WEBHOOK_CONFIG_YAML_CM} -n ${OPENFUYAO_SYSTEM_CONTROLLER_NAMESPACE} -o jsonpath='{.data.webhook-config\.yaml}' > ${FUYAO_WEBHOOK_PATH}/webhook-config.yaml
+                        kubectl get secret "${OAUTH_WEBHOOK_TLS}" -n ${OPENFUYAO_SYSTEM_CONTROLLER_NAMESPACE} -o yaml | yq_linux_amd64 eval '.data."ca.crt"' | base64 -d > "${FUYAO_WEBHOOK_PATH}/ca.pem"
+                        kubectl get secret "${OAUTH_WEBHOOK_TLS}" -n ${OPENFUYAO_SYSTEM_CONTROLLER_NAMESPACE} -o yaml | yq_linux_amd64 eval '.data."tls.crt"' | base64 -d > "${FUYAO_WEBHOOK_PATH}/server.crt"
+                        kubectl get secret "${OAUTH_WEBHOOK_TLS}" -n ${OPENFUYAO_SYSTEM_CONTROLLER_NAMESPACE} -o yaml | yq_linux_amd64 eval '.data."tls.key"' | base64 -d > "${FUYAO_WEBHOOK_PATH}/server.key"
+                        chmod 400 "${FUYAO_WEBHOOK_PATH}/ca.pem"
+                        chmod 400 "${FUYAO_WEBHOOK_PATH}/server.crt"
+                        chmod 400 "${FUYAO_WEBHOOK_PATH}/server.key"
+
+                        echo "modify kube-apiserver.yaml"
+                        if ! grep -q "authentication-token-webhook-config-file" ${kube_apiserver_manifest_path}; then
+                            yq_linux_amd64 -i '.spec.containers[0].command += ["--authentication-token-webhook-config-file=/etc/webhook/webhook-config.yaml"]' ${kube_apiserver_manifest_path}
+                            yq_linux_amd64 -i '.spec.containers[0].command += ["--authentication-token-webhook-cache-ttl=5m"]' ${kube_apiserver_manifest_path}
+                            yq_linux_amd64 -i '.spec.containers[0].volumeMounts += [{"mountPath": "/etc/webhook", "name": "webhook-config", "readOnly": true}]' ${kube_apiserver_manifest_path}
+                            yq_linux_amd64 -i '.spec.volumes += [{"hostPath": {"path": "/etc/kubernetes/webhook", "type": "DirectoryOrCreate"}, "name": "webhook-config"}]' ${kube_apiserver_manifest_path}
+                        fi
+                        yq_linux_amd64 -i '.spec += {"dnsPolicy": "ClusterFirstWithHostNet"}' ${kube_apiserver_manifest_path}
+                        echo "Initialization complete"
                     else
-                        echo "Start installing yq"
-                        mv /home/openfuyao-system/${ARCH}-bin/yq_linux_${ARCH} /usr/local/bin/yq
-                        chmod +x /usr/local/bin/yq
-                        echo "yq installed"
+                        echo "use yq_linux_arm64"
+                        echo "write cert to webhook directory"
+                        mkdir -p "${FUYAO_WEBHOOK_PATH}"
+                        kubectl get configmap ${OAUTH_WEBHOOK_CONFIG_YAML_CM} -n ${OPENFUYAO_SYSTEM_CONTROLLER_NAMESPACE} -o jsonpath='{.data.webhook-config\.yaml}' > ${FUYAO_WEBHOOK_PATH}/webhook-config.yaml
+                        kubectl get secret "${OAUTH_WEBHOOK_TLS}" -n ${OPENFUYAO_SYSTEM_CONTROLLER_NAMESPACE} -o yaml | yq_linux_arm64 eval '.data."ca.crt"' | base64 -d > "${FUYAO_WEBHOOK_PATH}/ca.pem"
+                        kubectl get secret "${OAUTH_WEBHOOK_TLS}" -n ${OPENFUYAO_SYSTEM_CONTROLLER_NAMESPACE} -o yaml | yq_linux_arm64 eval '.data."tls.crt"' | base64 -d > "${FUYAO_WEBHOOK_PATH}/server.crt"
+                        kubectl get secret "${OAUTH_WEBHOOK_TLS}" -n ${OPENFUYAO_SYSTEM_CONTROLLER_NAMESPACE} -o yaml | yq_linux_arm64 eval '.data."tls.key"' | base64 -d > "${FUYAO_WEBHOOK_PATH}/server.key"
+                        chmod 400 "${FUYAO_WEBHOOK_PATH}/ca.pem"
+                        chmod 400 "${FUYAO_WEBHOOK_PATH}/server.crt"
+                        chmod 400 "${FUYAO_WEBHOOK_PATH}/server.key"
+
+                        echo "modify kube-apiserver.yaml"
+                        if ! grep -q "authentication-token-webhook-config-file" ${kube_apiserver_manifest_path}; then
+                            yq_linux_arm64 -i '.spec.containers[0].command += ["--authentication-token-webhook-config-file=/etc/webhook/webhook-config.yaml"]' ${kube_apiserver_manifest_path}
+                            yq_linux_arm64 -i '.spec.containers[0].command += ["--authentication-token-webhook-cache-ttl=5m"]' ${kube_apiserver_manifest_path}
+                            yq_linux_arm64 -i '.spec.containers[0].volumeMounts += [{"mountPath": "/etc/webhook", "name": "webhook-config", "readOnly": true}]' ${kube_apiserver_manifest_path}
+                            yq_linux_arm64 -i '.spec.volumes += [{"hostPath": {"path": "/etc/kubernetes/webhook", "type": "DirectoryOrCreate"}, "name": "webhook-config"}]' ${kube_apiserver_manifest_path}
+                        fi
+                        yq_linux_arm64 -i '.spec += {"dnsPolicy": "ClusterFirstWithHostNet"}' ${kube_apiserver_manifest_path}
+                        echo "Initialization complete"
                     fi
-
-                    # 拷贝证书与配置文件到webhook目录
-                    mkdir -p "${FUYAO_WEBHOOK_PATH}"
-                    kubectl get configmap ${OAUTH_WEBHOOK_CONFIG_YAML_CM} -n ${OPENFUYAO_SYSTEM_CONTROLLER_NAMESPACE} -o jsonpath='{.data.webhook-config\.yaml}' > ${FUYAO_WEBHOOK_PATH}/webhook-config.yaml
-                    kubectl get secret "${OAUTH_WEBHOOK_TLS}" -n ${OPENFUYAO_SYSTEM_CONTROLLER_NAMESPACE} -o yaml | yq eval '.data."ca.crt"' | base64 -d > "${FUYAO_WEBHOOK_PATH}/ca.pem"
-                    kubectl get secret "${OAUTH_WEBHOOK_TLS}" -n ${OPENFUYAO_SYSTEM_CONTROLLER_NAMESPACE} -o yaml | yq eval '.data."tls.crt"' | base64 -d > "${FUYAO_WEBHOOK_PATH}/server.crt"
-                    kubectl get secret "${OAUTH_WEBHOOK_TLS}" -n ${OPENFUYAO_SYSTEM_CONTROLLER_NAMESPACE} -o yaml | yq eval '.data."tls.key"' | base64 -d > "${FUYAO_WEBHOOK_PATH}/server.key"
-                    chmod 400 "${FUYAO_WEBHOOK_PATH}/ca.pem"
-                    chmod 400 "${FUYAO_WEBHOOK_PATH}/server.crt"
-                    chmod 400 "${FUYAO_WEBHOOK_PATH}/server.key"
-
-                    echo "modify kube-apiserver.yaml"
-                    yq -i '.spec.containers[0].command += ["--authentication-token-webhook-config-file=/etc/webhook/webhook-config.yaml"]' ${kube_apiserver_manifest_path}
-                    yq -i '.spec.containers[0].command += ["--authentication-token-webhook-cache-ttl=5m"]' ${kube_apiserver_manifest_path}
-                    yq -i '.spec.containers[0].volumeMounts += [{"mountPath": "/etc/webhook", "name": "webhook-config", "readOnly": true}]' ${kube_apiserver_manifest_path}
-                    yq -i '.spec += {"dnsPolicy": "ClusterFirstWithHostNet"}' ${kube_apiserver_manifest_path}
-                    yq -i '.spec.volumes += [{"hostPath": {"path": "/etc/kubernetes/webhook", "type": "DirectoryOrCreate"}, "name": "webhook-config"}]' ${kube_apiserver_manifest_path}
-                    echo "Initialization complete"
                 volumeMounts:
                 - name: etc
                   mountPath: /etc
@@ -576,17 +664,17 @@ EOF
         while [ $ATTEMPTS -lt $MAX_RETRIES ]; do
             kubectl get node
             if [ $? -eq 0 ]; then
-                echo "api-server has been restarted."
+                info_log "api-server has been restarted."
                 break
             else
-                echo "api-server status is abnormal. Retrying in $RETRY_DELAY seconds..."
+                info_log "api-server status is abnormal. Retrying in $RETRY_DELAY seconds..."
                 sleep $RETRY_DELAY
                 ((attempts++))
             fi
         done
 
         if [ $ATTEMPTS -eq $MAX_RETRIES ]; then
-            echo "Maximum retries reached. Command execution failed after $MAX_RETRIES attempts."
+            error_log "Maximum retries reached. Command execution failed after $MAX_RETRIES attempts."
             exit 1
         fi
 
