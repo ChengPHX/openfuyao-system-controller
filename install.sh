@@ -279,14 +279,6 @@ function install_kube_prometheus() {
               --from-file=etcd.key=${pki_path}/etcd/peer.key \
               --namespace="${MONITOR_NAMESPACE}"
     else
-      control_plane_nodes=$(kubectl get nodes -l node-role.kubernetes.io/control-plane -o custom-columns='NAME:.metadata.name' | awk 'NR > 1')
-      master_nodes=$(kubectl get nodes -l node-role.kubernetes.io/master -o custom-columns='NAME:.metadata.name' | awk 'NR > 1')
-      merged_nodes=$(echo -e "$control_plane_nodes\n$master_nodes" | sed '/^\s*$/d')
-      node_name=""
-      for merged_node in $merged_nodes; do
-        node_name=$merged_node
-      done
-      kubectl label nodes "$node_name" openfuyao.io/"${node_name}"="${node_name}"
       cat <<EOF > etce-certs-secret-${node_name}.yaml
 apiVersion: batch/v1
 kind: Job
@@ -296,15 +288,6 @@ metadata:
 spec:
   template:
     spec:
-      nodeSelector:
-        openfuyao.io/${node_name}: ${node_name}
-      tolerations:
-      - key: "node-role.kubernetes.io/control-plane"
-        operator: "Exists"
-        effect: "NoSchedule"
-      - key: "node-role.kubernetes.io/master"
-        operator: "Exists"
-        effect: "NoSchedule"
       containers:
       - name: create-etcd-certs-secret-${node_name}
         image: ${REGISTRY}/openfuyao-system-controller:latest
@@ -427,16 +410,6 @@ function install_helm_chart_repository() {
     fi
     info_log "Start installing helm_chart_repository"
 
-    control_plane_nodes=$(kubectl get nodes -l node-role.kubernetes.io/control-plane -o custom-columns='NAME:.metadata.name' | awk 'NR > 1')
-    master_nodes=$(kubectl get nodes -l node-role.kubernetes.io/master -o custom-columns='NAME:.metadata.name' | awk 'NR > 1')
-    merged_nodes=$(echo -e "$control_plane_nodes\n$master_nodes" | sed '/^\s*$/d')
-    node_name=""
-    for merged_node in $merged_nodes; do
-      node_name=$merged_node
-    done
-    kubectl label nodes "$node_name" openfuyao.io/"${node_name}"="${node_name}"
-
-
     # create initContainer job yaml
     cat <<EOF > harbor-init.yaml
     apiVersion: batch/v1
@@ -447,15 +420,6 @@ function install_helm_chart_repository() {
     spec:
       template:
         spec:
-          nodeSelector:
-            openfuyao.io/${node_name}: ${node_name}
-          tolerations:
-          - key: "node-role.kubernetes.io/control-plane"
-            operator: "Exists"
-            effect: "NoSchedule"
-          - key: "node-role.kubernetes.io/master"
-            operator: "Exists"
-            effect: "NoSchedule"
           containers:
           - name: init-harbor-container
             image: ${REGISTRY}/busybox/busybox:1.36.1
