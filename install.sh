@@ -59,6 +59,76 @@ function download_charts_with_retry() {
     return
 }
 
+function install_installer_website() {
+    # 检查是否存在指定的 Pod,两个都有，则继续安装
+    if kubectl get pods -n cluster-system | grep -q "bke-controller-manager" && \
+       kubectl get pods -n cluster-system | grep -q "capi-controller-manager"; then
+        info_log "Pod bke-controller-manager and capi-controller-manager exist, go on..."
+
+    else
+        info_log "Pod bke-controller-manager 或 capi-controller-manager do not exist，exit..."
+        return
+    fi
+
+    if [ -n "${INSTALLER_WEBSITE_INSTALLED}" ]; then
+        info_log "installer_website has been installed, skip installation"
+        return
+    fi
+    info_log "installing installer_website"
+
+
+    download_charts_with_retry "${INSTALLER_WEBSITE_CHART_NAME}" "${INSTALLER_WEBSITE_CHART_VERSION}"
+
+    install_installer_website_disable_https
+    info_log "Completing the installation of installer_website"
+}
+
+function install_installer_website_disable_https() {
+    info_log "Start installing installer_website without https"
+    local installer_website_chart_path="./${CHART_PATH}/${INSTALLER_WEBSITE_CHART_NAME}-${INSTALLER_WEBSITE_CHART_VERSION}.tgz"
+    if [ -d "${CHART_PATH}" ] && [ -f "${installer_website_chart_path}" ]; then
+        helm install "${INSTALLER_WEBSITE_RELEASE_NAME}" "${installer_website_chart_path}" -n "${OPENFUYAO_SYSTEM_NAMESPACE}" \
+            --set config.enableTLS=false \
+            --set image.busyBox="${BUSY_BOX_IMAGE}" \
+            --set image.repository="${REGISTRY}"/installer-website,image.tag="${INSTALLER_WEBSITE_IMAGE_TAG}"
+    else
+        fatal_log "installer_website chart not found"
+    fi
+}
+
+function install_installer_service() {
+
+    if kubectl get pods -n cluster-system | grep -q "bke-controller-manager" && \
+       kubectl get pods -n cluster-system | grep -q "capi-controller-manager"; then
+        info_log "Pod bke-controller-manager and capi-controller-manager exist, go on..."
+
+    else
+        info_log "Pod bke-controller-manager 或 capi-controller-manager do not exist，exit..."
+        return
+    fi
+
+    if [ -n "${INSTALLER_SERVICE_INSTALLED}" ]; then
+        info_log "installer_service has been installed, skip installation"
+        return
+    fi
+    info_log "Start installing installer_service"
+    download_charts_with_retry "${INSTALLER_SERVICE_CHART_NAME}" "${INSTALLER_SERVICE_CHART_VERSION}"
+    install_installer_service_disable_https
+    info_log "Completing the installation of installer-service"
+}
+
+function install_installer_service_disable_https() {
+    info_log "Start installing installer_service without https"
+    local installer_service_chart_path="./${CHART_PATH}/${INSTALLER_SERVICE_CHART_NAME}-${INSTALLER_SERVICE_CHART_VERSION}.tgz"
+    if [ -d "${CHART_PATH}" ] && [ -f "${installer_service_chart_path}" ]; then
+        helm install "${INSTALLER_SERVICE_RELEASE_NAME}" "${installer_service_chart_path}" -n "${OPENFUYAO_SYSTEM_NAMESPACE}" \
+            --set image.repository="${REGISTRY}"/installer-service \
+            --set image.tag="${INSTALLER_SERVICE_IMAGE_TAG}"
+    else
+        fatal_log "installer_service chart not found"
+    fi
+}
+
 function install_console_website() {
     if [ -n "${CONSOLE_WEBSITE_INSTALLED}" ]; then
         info_log "console_website has been installed, skip installation"
@@ -84,7 +154,7 @@ function install_console_website_disable_https() {
         helm install "${CONSOLE_WEBSITE_RELEASE_NAME}" "${console_website_chart_path}" -n "${OPENFUYAO_SYSTEM_NAMESPACE}" \
             --set config.enableTLS=false \
             --set image.busyBox="${BUSY_BOX_IMAGE}" \
-            --set image.repository="${REGISTRY}"/console-website,image.tag="${CONSOLE_WEBSITE_IMAGE_TAG}"
+            --set images.core.repository="${REGISTRY}"/console-website,images.core.tag="${CONSOLE_WEBSITE_IMAGE_TAG}"
     else
         fatal_log "console_website chart not found"
     fi
@@ -98,7 +168,7 @@ function install_console_website_enable_https() {
                 --set config.enableTLS=true \
                 --set image.busyBox="${BUSY_BOX_IMAGE}" \
                 --set-file config.tlsCert="./${FUYAO_CERTS_PATH}/${CONSOLE_WEBSITE}/${CONSOLE_WEBSITE}.crt",config.tlsKey="./${FUYAO_CERTS_PATH}/${CONSOLE_WEBSITE}/${CONSOLE_WEBSITE}.key",config.rootCA="./${FUYAO_CERTS_PATH}/ca.crt" \
-                --set image.repository="${REGISTRY}"/console-website,image.tag="${CONSOLE_WEBSITE_IMAGE_TAG}"
+                --set images.core.repository="${REGISTRY}"/console-website,images.core.tag="${CONSOLE_WEBSITE_IMAGE_TAG}"
         else
             fatal_log "console_website chart not found"
         fi
@@ -228,6 +298,13 @@ spec:
     spec:
       nodeSelector:
         openfuyao.io/${node_name}: ${node_name}
+      tolerations:
+      - key: "node-role.kubernetes.io/control-plane"
+        operator: "Exists"
+        effect: "NoSchedule"
+      - key: "node-role.kubernetes.io/master"
+        operator: "Exists"
+        effect: "NoSchedule"
       containers:
       - name: create-etcd-certs-secret-${node_name}
         image: ${REGISTRY}/openfuyao-system-controller:latest
@@ -350,6 +427,16 @@ function install_helm_chart_repository() {
     fi
     info_log "Start installing helm_chart_repository"
 
+    control_plane_nodes=$(kubectl get nodes -l node-role.kubernetes.io/control-plane -o custom-columns='NAME:.metadata.name' | awk 'NR > 1')
+    master_nodes=$(kubectl get nodes -l node-role.kubernetes.io/master -o custom-columns='NAME:.metadata.name' | awk 'NR > 1')
+    merged_nodes=$(echo -e "$control_plane_nodes\n$master_nodes" | sed '/^\s*$/d')
+    node_name=""
+    for merged_node in $merged_nodes; do
+      node_name=$merged_node
+    done
+    kubectl label nodes "$node_name" openfuyao.io/"${node_name}"="${node_name}"
+
+
     # create initContainer job yaml
     cat <<EOF > harbor-init.yaml
     apiVersion: batch/v1
@@ -360,6 +447,15 @@ function install_helm_chart_repository() {
     spec:
       template:
         spec:
+          nodeSelector:
+            openfuyao.io/${node_name}: ${node_name}
+          tolerations:
+          - key: "node-role.kubernetes.io/control-plane"
+            operator: "Exists"
+            effect: "NoSchedule"
+          - key: "node-role.kubernetes.io/master"
+            operator: "Exists"
+            effect: "NoSchedule"
           containers:
           - name: init-harbor-container
             image: ${REGISTRY}/busybox/busybox:1.36.1
