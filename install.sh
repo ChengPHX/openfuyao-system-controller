@@ -1522,6 +1522,7 @@ main(){
 
     set_kubeconfig
     kubectl create ns "${OPENFUYAO_SYSTEM_NAMESPACE}"
+
     install_yq
     install_jq
     install_helm
@@ -1529,6 +1530,7 @@ main(){
     create_root_ca
     add_helm_repo
     install_ingress_nginx
+
     install_console_website
     install_helm_chart_repository
     install_metrics_server
@@ -1541,6 +1543,8 @@ main(){
     install_plugin_management_service
     install_user_management_operator
     install_web_terminal_service
+    install_installer_website
+    install_installer_service
     create_default_user
 
     ./postinstall.sh
