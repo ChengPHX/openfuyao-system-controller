@@ -59,9 +59,6 @@ OAUTH_PROXY_IMAGE_TAG="$OPENFUYAO_IMAGE_TAG"
 WEB_TERMINAL_SERVICE_IMAGE_TAG="$OPENFUYAO_IMAGE_TAG"
 KUBECTL_OPENFUYAO_IMAGE_TAG="$OPENFUYAO_IMAGE_TAG"
 
-
-
-
 # oauth-webhook chart 版本
 OAUTH_WEBHOOK_CHART_VERSION="$OPENFUYAO_CHART_VERSION"
 # oauth-server chart 版本
@@ -149,9 +146,6 @@ USER_MANAGEMENT_OPERATOR_CHART_NAME="user-management-operator"
 HARBOR_CHART_NAME="harbor"
 # web-terminal-service chart name
 WEB_TERMINAL_SERVICE_CHART_NAME="web-terminal-service"
-
-#INSTALLER_SERVICE = "installer-service"
-#INSTALLER_WEBSITE = "installer-website"
 
 CONSOLE_SERVICE="console-service"
 CONSOLE_WEBSITE="console-website"
