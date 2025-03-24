@@ -1317,6 +1317,19 @@ function create_default_user() {
     fi
 
     info_log "create default user admin"
+
+    local crd_name="your_crd_name"  # 替换为你的 CRD 名称
+    local checks=3
+    local sleep_duration=2
+
+    for ((i=1; i<=checks; i++)); do
+        if kubectl get crd "$crd_name" &> /dev/null; then
+            break
+        else
+            info_log "CRD '$crd_name' 不存在，等待 $sleep_duration 秒后重试..."
+            sleep $sleep_duration
+        fi
+    done
     kubectl apply -f ./resource/user-manager/default-user.yaml
     info_log "default user admin created"
 }
