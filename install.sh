@@ -1319,7 +1319,7 @@ function create_default_user() {
     info_log "create default user admin"
 
     local crd_name="users.users.openfuyao.com"
-    local checks=3
+    local checks=150
     local sleep_duration=2
     for ((i=1; i<=checks; i++)); do
         if kubectl get crd "$crd_name" &> /dev/null; then
