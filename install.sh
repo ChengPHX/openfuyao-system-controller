@@ -89,8 +89,7 @@ function install_installer_website_disable_https() {
     if [ -d "${CHART_PATH}" ] && [ -f "${installer_website_chart_path}" ]; then
         helm install "${INSTALLER_WEBSITE_RELEASE_NAME}" "${installer_website_chart_path}" -n "${OPENFUYAO_SYSTEM_NAMESPACE}" \
             --set config.enableTLS=false \
-            --set image.busyBox="${BUSY_BOX_IMAGE}" \
-            --set image.repository="${REGISTRY}"/installer-website,image.tag="${INSTALLER_WEBSITE_IMAGE_TAG}"
+            --set images.core.repository="${REGISTRY}"/installer-website,images.core.tag="${INSTALLER_WEBSITE_IMAGE_TAG}"
     else
         fatal_log "installer_website chart not found"
     fi
@@ -122,8 +121,8 @@ function install_installer_service_disable_https() {
     local installer_service_chart_path="./${CHART_PATH}/${INSTALLER_SERVICE_CHART_NAME}-${INSTALLER_SERVICE_CHART_VERSION}.tgz"
     if [ -d "${CHART_PATH}" ] && [ -f "${installer_service_chart_path}" ]; then
         helm install "${INSTALLER_SERVICE_RELEASE_NAME}" "${installer_service_chart_path}" -n "${OPENFUYAO_SYSTEM_NAMESPACE}" \
-            --set image.repository="${REGISTRY}"/installer-service \
-            --set image.tag="${INSTALLER_SERVICE_IMAGE_TAG}"
+            --set images.core.repository="${REGISTRY}"/installer-service \
+            --set images.core.tag="${INSTALLER_SERVICE_IMAGE_TAG}"
     else
         fatal_log "installer_service chart not found"
     fi
@@ -153,7 +152,6 @@ function install_console_website_disable_https() {
     if [ -d "${CHART_PATH}" ] && [ -f "${console_website_chart_path}" ]; then
         helm install "${CONSOLE_WEBSITE_RELEASE_NAME}" "${console_website_chart_path}" -n "${OPENFUYAO_SYSTEM_NAMESPACE}" \
             --set config.enableTLS=false \
-            --set image.busyBox="${BUSY_BOX_IMAGE}" \
             --set images.core.repository="${REGISTRY}"/console-website,images.core.tag="${CONSOLE_WEBSITE_IMAGE_TAG}"
     else
         fatal_log "console_website chart not found"
@@ -166,7 +164,6 @@ function install_console_website_enable_https() {
         if [ -d "${CHART_PATH}" ] && [ -f "${console_website_chart_path}" ]; then
             helm install "${CONSOLE_WEBSITE_RELEASE_NAME}" "${console_website_chart_path}" -n "${OPENFUYAO_SYSTEM_NAMESPACE}" \
                 --set config.enableTLS=true \
-                --set image.busyBox="${BUSY_BOX_IMAGE}" \
                 --set-file config.tlsCert="./${FUYAO_CERTS_PATH}/${CONSOLE_WEBSITE}/${CONSOLE_WEBSITE}.crt",config.tlsKey="./${FUYAO_CERTS_PATH}/${CONSOLE_WEBSITE}/${CONSOLE_WEBSITE}.key",config.rootCA="./${FUYAO_CERTS_PATH}/ca.crt" \
                 --set images.core.repository="${REGISTRY}"/console-website,images.core.tag="${CONSOLE_WEBSITE_IMAGE_TAG}"
         else
@@ -210,8 +207,8 @@ function install_console_service_disable_https() {
         helm install "${CONSOLE_SERVICE_RELEASE_NAME}" "${console_service_chart_path}" -n "${OPENFUYAO_SYSTEM_NAMESPACE}" \
             --set images.core.repository="${REGISTRY}"/console-service \
             --set images.core.tag="${CONSOLE_SERVICE_IMAGE_TAG}" \
-            --set images.busyBox.repository="${BUSY_BOX_REPOSITORY}" \
-            --set images.busyBox.tag="${BUSY_BOX_IMAGE_TAG}" \
+            --set thirdPartyImages.busyBox.repository="${BUSY_BOX_REPOSITORY}" \
+            --set thirdPartyImages.busyBox.tag="${BUSY_BOX_IMAGE_TAG}" \
             --set images.kubectl.repository="${REGISTRY}/kubectl-openfuyao" \
             --set images.kubectl.tag="${KUBECTL_OPENFUYAO_IMAGE_TAG}" \
             --set serverHost.monitoring="${MONITORING_HOST_HTTP}" \
@@ -231,8 +228,8 @@ function install_console_service_enable_https() {
             --set ingress.secretName="${INGRESS_NGINX_NAMESPACE}/${INGRESS_NGINX_TLS_SECRET}" \
             --set images.core.repository="${REGISTRY}"/console-service \
             --set images.core.tag="${CONSOLE_SERVICE_IMAGE_TAG}" \
-            --set images.busyBox.repository="${BUSY_BOX_REPOSITORY}" \
-            --set images.busyBox.tag="${BUSY_BOX_IMAGE_TAG}" \
+            --set thirdPartyImages.busyBox.repository="${BUSY_BOX_REPOSITORY}" \
+            --set thirdPartyImages.busyBox.tag="${BUSY_BOX_IMAGE_TAG}" \
             --set images.kubectl.repository="${REGISTRY}/kubectl-openfuyao" \
             --set images.kubectl.tag="${KUBECTL_OPENFUYAO_IMAGE_TAG}" \
             --set symmetricKey.tokenKey="$(openssl rand -base64 32)",symmetricKey.secretKey="$(openssl rand -base64 32)",config.enableHttps=true \
@@ -377,10 +374,11 @@ function install_monitoring_service_enable_https() {
     local monitoring_service_chart_path="./${CHART_PATH}/${MONITORING_SERVICE_CHART_NAME}-${MONITORING_SERVICE_CHART_VERSION}.tgz"
     if [ -d "${CHART_PATH}" ] && [ -f "${monitoring_service_chart_path}" ]; then
         helm install "${MONITORING_SERVICE_RELEASE_NAME}" "${monitoring_service_chart_path}" -n "${OPENFUYAO_SYSTEM_NAMESPACE}" \
-            --set image.repository="${REGISTRY}"/monitoring-service,image.tag="${MONITORING_SERVICE_IMAGE_TAG}" \
-            --set image.busyBox="${BUSY_BOX_IMAGE}" \
+            --set images.core.repository="${REGISTRY}"/monitoring-service \
+            --set images.busyBox.repository="${BUSY_BOX_REPOSITORY}" \
+            --set images.busyBox.tag="${BUSY_BOX_IMAGE_TAG}" \
+            --set images.oauth.repository="${REGISTRY}"/oauth-proxy \
             --set enableOAuth=true \
-            --set oauthProxy.image.repository="${REGISTRY}"/oauth-proxy,oauthProxy.image.tag="${OAUTH_PROXY_IMAGE_TAG}" \
             --set config.httpServerConfig.enableHttps=true \
             --set-file config.httpServerConfig.tlsCert="./${FUYAO_CERTS_PATH}/${MONITORING_SERVICE}/${MONITORING_SERVICE}.crt",config.httpServerConfig.tlsKey="./${FUYAO_CERTS_PATH}/${MONITORING_SERVICE}/${MONITORING_SERVICE}.key",config.httpServerConfig.rootCA="./${FUYAO_CERTS_PATH}/ca.crt"
     else
@@ -393,11 +391,12 @@ function install_monitoring_service_disable_https() {
     local monitoring_service_chart_path="./${CHART_PATH}/${MONITORING_SERVICE_CHART_NAME}-${MONITORING_SERVICE_CHART_VERSION}.tgz"
     if [ -d "${CHART_PATH}" ] && [ -f "${monitoring_service_chart_path}" ]; then
         helm install "${MONITORING_SERVICE_RELEASE_NAME}" "${monitoring_service_chart_path}" -n "${OPENFUYAO_SYSTEM_NAMESPACE}" \
-            --set image.busyBox="${BUSY_BOX_IMAGE}" \
+            --set images.core.repository="${REGISTRY}"/monitoring-service \
+            --set images.busyBox.repository="${BUSY_BOX_REPOSITORY}" \
+            --set images.busyBox.tag="${BUSY_BOX_IMAGE_TAG}" \
+            --set images.oauth.repository="${REGISTRY}"/oauth-proxy \
             --set enableOAuth=true \
-            --set oauthProxy.image.repository="${REGISTRY}"/oauth-proxy,oauthProxy.image.tag="${OAUTH_PROXY_IMAGE_TAG}" \
             --set config.httpServerConfig.enableHttps=false \
-            --set image.repository="${REGISTRY}"/monitoring-service,image.tag="${MONITORING_SERVICE_IMAGE_TAG}"
     else
         fatal_log "monitoring_service chart not found"
     fi
@@ -779,8 +778,8 @@ function install_oauth_webhook() {
     local oauth_webhook_chart_path="./${CHART_PATH}/${OAUTH_WEBHOOK_CHART_NAME}-${OAUTH_WEBHOOK_CHART_VERSION}.tgz"
     if [ -d "${CHART_PATH}" ] && [ -f "${oauth_webhook_chart_path}" ]; then
         helm install "${OAUTH_WEBHOOK_RELEASE_NAME}" "${oauth_webhook_chart_path}" -n "${OPENFUYAO_SYSTEM_NAMESPACE}" \
-            --set images.busyBox.repository="${BUSY_BOX_REPOSITORY}" \
-            --set images.busyBox.tag="${BUSY_BOX_IMAGE_TAG}" \
+            --set thirdPartyImages.busyBox.repository="${BUSY_BOX_REPOSITORY}" \
+            --set thirdPartyImages.busyBox.tag="${BUSY_BOX_IMAGE_TAG}" \
             --set images.core.repository="${REGISTRY}"/oauth-webhook \
             --set images.core.tag="${OAUTH_WEBHOOK_IMAGE_TAG}" \
             --set config.JWTPrivateKey="${jwt_private_key}"
@@ -808,8 +807,8 @@ function install_oauth_server_disable_https() {
     info_log "start installing oauth_server disable https"
     if [ -d "${CHART_PATH}" ] && [ -f "${oauth_server_chart_path}" ]; then
         helm install "${OAUTH_SERVER_RELEASE_NAME}" "${oauth_server_chart_path}" -n "${OPENFUYAO_SYSTEM_NAMESPACE}" \
-            --set images.busyBox.repository="${BUSY_BOX_REPOSITORY}" \
-            --set images.busyBox.tag="${BUSY_BOX_IMAGE_TAG}" \
+            --set thirdPartyImages.busyBox.repository="${BUSY_BOX_REPOSITORY}" \
+            --set thirdPartyImages.busyBox.tag="${BUSY_BOX_IMAGE_TAG}" \
             --set images.core.repository="${REGISTRY}"/oauth-server \
             --set images.core.tag="${OAUTH_SERVER_IMAGE_TAG}" \
             --set images.kubectl.repository="${REGISTRY}/kubectl-openfuyao" \
@@ -826,8 +825,8 @@ function install_oauth_server_enable_https() {
     info_log "start installing oauth_server enable https"
     if [ -d "${CHART_PATH}" ] && [ -f "${oauth_server_chart_path}" ]; then
         helm install "${OAUTH_SERVER_RELEASE_NAME}" "${oauth_server_chart_path}" -n "${OPENFUYAO_SYSTEM_NAMESPACE}" \
-            --set images.busyBox.repository="${BUSY_BOX_REPOSITORY}" \
-            --set images.busyBox.tag="${BUSY_BOX_IMAGE_TAG}" \
+            --set thirdPartyImages.busyBox.repository="${BUSY_BOX_REPOSITORY}" \
+            --set thirdPartyImages.busyBox.tag="${BUSY_BOX_IMAGE_TAG}" \
             --set images.core.repository="${REGISTRY}"/oauth-server \
             --set images.core.tag="${OAUTH_SERVER_IMAGE_TAG}" \
             --set images.kubectl.repository="${REGISTRY}/kubectl-openfuyao" \
@@ -947,24 +946,26 @@ function install_marketplace_service() {
 function install_marketplace_service_enable_https() {
     create_service_cert "${MARKETPLACE_SERVICE}" "${MARKETPLACE_SERVICE}" "${MARKETPLACE_SERVICE}.${OPENFUYAO_SYSTEM_NAMESPACE}" "${MARKETPLACE_SERVICE}.${OPENFUYAO_SYSTEM_NAMESPACE}.${DNS_3_SUFFIX}" "${MARKETPLACE_SERVICE}.${OPENFUYAO_SYSTEM_NAMESPACE}.${DNS_4_SUFFIX}"
     helm install "${MARKETPLACE_SERVICE_RELEASE_NAME}" "${marketplace_service_chart_path}" -n "${OPENFUYAO_SYSTEM_NAMESPACE}" \
-        --set image.repository="${REGISTRY}"/marketplace-service,image.tag="${MARKETPLACE_SERVICE_IMAGE_TAG}" \
+        --set images.core.repository="${REGISTRY}"/marketplace-service,images.core.tag="${MARKETPLACE_SERVICE_IMAGE_TAG}" \
         --set config.enableHttps=true,config.insecureSkipVerify=true \
         --set enableOAuth=true \
         --set symmetricKey.secretKey="$(openssl rand -base64 32)" \
         --set oauthProxy.image.repository="${REGISTRY}"/oauth-proxy,oauthProxy.image.tag="${OAUTH_PROXY_IMAGE_TAG}" \
         --set-file config.tlsCert="./${FUYAO_CERTS_PATH}/${MARKETPLACE_SERVICE}/${MARKETPLACE_SERVICE}.crt",config.tlsKey="./${FUYAO_CERTS_PATH}/${MARKETPLACE_SERVICE}/${MARKETPLACE_SERVICE}.key",config.rootCA="./${FUYAO_CERTS_PATH}/ca.crt" \
-        --set image.busyBox="${BUSY_BOX_IMAGE}"
+        --set thirdPartyImages.busyBox.repository="${BUSY_BOX_REPOSITORY}" \
+        --set thirdPartyImages.busyBox.tag="${BUSY_BOX_IMAGE_TAG}"
 }
 
 function install_marketplace_service_disable_https() {
     info_log "disable https for marketplace_service"
     helm install "${MARKETPLACE_SERVICE_RELEASE_NAME}" "${marketplace_service_chart_path}" -n "${OPENFUYAO_SYSTEM_NAMESPACE}" \
-        --set image.repository="${REGISTRY}"/marketplace-service,image.tag="${MARKETPLACE_SERVICE_IMAGE_TAG}" \
+        --set images.core.repository="${REGISTRY}"/marketplace-service,images.core.tag="${MARKETPLACE_SERVICE_IMAGE_TAG}" \
         --set config.enableHttps=false,config.insecureSkipVerify=true \
         --set enableOAuth=true \
         --set symmetricKey.secretKey="$(openssl rand -base64 32)" \
         --set oauthProxy.image.repository="${REGISTRY}"/oauth-proxy,oauthProxy.image.tag="${OAUTH_PROXY_IMAGE_TAG}" \
-        --set image.busyBox="${BUSY_BOX_IMAGE}"
+        --set thirdPartyImages.busyBox.repository="${BUSY_BOX_REPOSITORY}" \
+        --set thirdPartyImages.busyBox.tag="${BUSY_BOX_IMAGE_TAG}"
 }
 
 function install_plugin_management_service() {
@@ -1061,9 +1062,10 @@ function install_web_terminal_service() {
     fi
 
     helm install "${WEB_TERMINAL_SERVICE_RELEASE_NAME}" "${web_terminal_service_chart_path}" -n "${OPENFUYAO_SYSTEM_NAMESPACE}" \
-        --set image.repository="${REGISTRY}"/web-terminal-service,image.tag="${WEB_TERMINAL_SERVICE_IMAGE_TAG}" \
+        --set images.core.repository="${REGISTRY}"/web-terminal-service,images.core.tag="${WEB_TERMINAL_SERVICE_IMAGE_TAG}" \
         --set kubectlImage.imagePath="${REGISTRY}"/kubectl-openfuyao:"${KUBECTL_OPENFUYAO_IMAGE_TAG}" \
-        --set image.busyBox="${BUSY_BOX_IMAGE}"
+        --set thirdPartyImages.busyBox.repository="${BUSY_BOX_REPOSITORY}" \
+        --set thirdPartyImages.busyBox.tag="${BUSY_BOX_IMAGE_TAG}"
 }
 
 function install_ingress_nginx() {
@@ -1329,6 +1331,30 @@ function create_default_user() {
             sleep $sleep_duration
         fi
     done
+
+    # 设置最大等待时间（3小时=10800秒）
+    MAX_WAIT_SECONDS=$((3 * 3600))
+    START_TIME=$(date +%s)
+
+    while true; do
+      # 检查是否超时
+      CURRENT_TIME=$(date +%s)
+      ELAPSED_SECONDS=$((CURRENT_TIME - START_TIME))
+      if [ $ELAPSED_SECONDS -ge $MAX_WAIT_SECONDS ]; then
+        info_log "等待超过3小时，退出循环。"
+        break
+      fi
+
+      # 检测是否存在包含 'invalid' 的状态行
+      if kubectl get pods -A | awk 'NR>1 {print $6}' | grep -q 'invalids'; then
+        info_log "检测到 invalid 状态，等待10秒后重试..."
+        sleep 10
+      else
+        info_log "所有 Pod 状态正常，退出循环。"
+        break
+      fi
+    done
+
     kubectl apply -f ./resource/user-manager/default-user.yaml
     info_log "default user admin created"
 }
