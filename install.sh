@@ -396,7 +396,7 @@ function install_monitoring_service_disable_https() {
             --set images.busyBox.tag="${BUSY_BOX_IMAGE_TAG}" \
             --set images.oauth.repository="${REGISTRY}"/oauth-proxy \
             --set enableOAuth=true \
-            --set config.httpServerConfig.enableHttps=false \
+            --set config.httpServerConfig.enableHttps=false
     else
         fatal_log "monitoring_service chart not found"
     fi
@@ -1371,6 +1371,34 @@ function install_helm() {
     info_log "success install helm"
 }
 
+function delete_pod() {
+     local target_ip=$1
+
+     local pod_list=$(kubectl get pod -A -o wide | awk 'NR > 1')
+
+     while read -r pod_info; do
+        ip_part=$(echo "$pod_info" |  awk '{print $7}' |awk -F'.' '{print $1"."$2"."$3}')
+
+        if echo "$target_ip" | grep -q "$ip_part"; then
+            info_log "delete pod, the pod ip is $pod_ip"
+            kubectl delete pod "$(echo ${pod_info} | awk '{print $2}')" -n "$(echo ${pod_info} | awk '{print $1}')"
+        else
+            info_log "pod ip normal"
+        fi
+     done <<< "$pod_list"
+}
+
+function reboot_pods() {
+     # 存在pod ip 分配错误问题，重启pod后可解决问题
+     IP=$(ip addr show nerdctl0 | grep -w inet | awk '{print $2}' | cut -d '/' -f 1)
+     if [ -n "$IP" ]; then
+         info_log "has nerdctl0 interface and get ip is ${IP}"
+         delete_pod "${IP}"
+     else
+         info_log "not found nerdctl0 or nerdctl0 not ip"
+     fi
+}
+
 function usage() {
     echo "see source file"
 }
@@ -1511,6 +1539,7 @@ main(){
     install_cfssl
     create_root_ca
     add_helm_repo
+    reboot_pods
     install_ingress_nginx
 
     install_console_website
