@@ -251,6 +251,13 @@ function install_metrics_server() {
     fi
     info_log "Start installing metrics-server"
     sudo sed -i "s|registry.k8s.io|${REGISTRY}|g" ./resource/metrics-server/metrics-server.yaml
+
+    if [ -f "/etc/kubernetes/pki/front-proxy-ca.crt" ] && ! kubectl get secret front-proxy-ca-cert -n kube-system 2>/dev/null 1>/dev/null; then
+        kubectl create secret generic front-proxy-ca-cert \
+              --from-file=front-proxy-ca.crt=/etc/kubernetes/pki/front-proxy-ca.crt \
+              --namespace="kube-system"
+    fi
+
     kubectl apply -f ./resource/metrics-server/metrics-server.yaml
     info_log "Completing the installation of metrics-server"
 }
@@ -638,6 +645,12 @@ function modify_kubernetes_manifests_multi_node() {
                     if [ ! -f "${kube_apiserver_manifest_path}" ]; then
                         echo "kube-apiserver.yaml not found in ${kube_apiserver_manifest_path}"
                         exit 1
+                    fi
+
+                    if [ -f "/etc/kubernetes/pki/front-proxy-ca.crt" ] && ! kubectl get secret front-proxy-ca-cert -n kube-system 2>/dev/null 1>/dev/null; then
+                        kubectl create secret generic front-proxy-ca-cert \
+                              --from-file=front-proxy-ca.crt=/etc/kubernetes/pki/front-proxy-ca.crt \
+                              --namespace="kube-system"
                     fi
 
                     echo "Start installing yq"
@@ -1544,7 +1557,6 @@ main(){
 
     install_console_website
     install_helm_chart_repository
-    install_metrics_server
     install_kube_prometheus
     install_monitoring_service
     install_console_service
@@ -1556,6 +1568,7 @@ main(){
     install_web_terminal_service
     install_installer_website
     install_installer_service
+    install_metrics_server
     create_default_user
 
     ./postinstall.sh
