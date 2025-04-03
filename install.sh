@@ -1311,6 +1311,7 @@ function add_helm_repo() {
         info_log "offline mode, skip add helm repo"
         return
     fi
+    helm repo remove "${OPENFUYAO}" >/dev/null 2>&1
     helm repo add "${OPENFUYAO}" "${OPENFUYAO_REPO}"
     helm repo update
     info_log "add helm repo ${OPENFUYAO_REPO} success"
