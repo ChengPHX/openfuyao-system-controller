@@ -1346,7 +1346,7 @@ function is_crd_status_ready() {
         # 检查 CRD 是否就绪
         if [ "$CRD_STATUS" == "True" ]; then
             info_log "CRD $CRD_NAME is ready."
-            exit 0
+            break
         else
             info_log "CRD $CRD_NAME is not ready. Waiting for $CHECK_INTERVAL seconds..."
         fi
