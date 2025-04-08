@@ -1326,6 +1326,44 @@ function set_kubeconfig() {
     fatal_log "failed to set kubeconfig"
 }
 
+function is_crd_status_ready() {
+    # 设置要检查的 CRD 名称
+    CRD_NAME="$1"
+
+    # 最大等待时间（秒）
+    MAX_WAIT_TIME=10800
+    # 每次检查的间隔（秒）
+    CHECK_INTERVAL=10
+
+    # 初始化已等待时间
+    elapsed_time=0
+
+    # 循环检查 CRD 状态
+    while true; do
+        # 获取 CRD 的状态信息
+        CRD_STATUS=$(kubectl get crd $CRD_NAME -o jsonpath='{.status.conditions[?(@.type=="Established")].status}')
+
+        # 检查 CRD 是否就绪
+        if [ "$CRD_STATUS" == "True" ]; then
+            info_log "CRD $CRD_NAME is ready."
+            exit 0
+        else
+            info_log "CRD $CRD_NAME is not ready. Waiting for $CHECK_INTERVAL seconds..."
+        fi
+
+        # 增加已等待时间
+        elapsed_time=$((elapsed_time + CHECK_INTERVAL))
+
+        # 检查是否超过最大等待时间
+        if [ $elapsed_time -ge $MAX_WAIT_TIME ]; then
+            error_log "Exceeded maximum wait time of $MAX_WAIT_TIME seconds. Exiting."
+            exit 1
+        fi
+
+        sleep $CHECK_INTERVAL
+    done
+}
+
 function create_default_user() {
     if kubectl get users admin >/dev/null 2>&1; then
         info_log "default user admin already exists"
@@ -1346,29 +1384,7 @@ function create_default_user() {
         fi
     done
 
-    # 设置最大等待时间（3小时=10800秒）
-    MAX_WAIT_SECONDS=$((3 * 3600))
-    START_TIME=$(date +%s)
-
-    while true; do
-      # 检查是否超时
-      CURRENT_TIME=$(date +%s)
-      ELAPSED_SECONDS=$((CURRENT_TIME - START_TIME))
-      if [ $ELAPSED_SECONDS -ge $MAX_WAIT_SECONDS ]; then
-        info_log "等待超过3小时，退出循环。"
-        break
-      fi
-
-      # 检测是否存在包含 'invalid' 的状态行
-      if kubectl get pods -A | awk 'NR>1 {print $6}' | grep -q 'invalids'; then
-        info_log "检测到 invalid 状态，等待10秒后重试..."
-        sleep 10
-      else
-        info_log "所有 Pod 状态正常，退出循环。"
-        break
-      fi
-    done
-
+    is_crd_status_ready "${crd_name}"
     kubectl apply -f ./resource/user-manager/default-user.yaml
     info_log "default user admin created"
 }
