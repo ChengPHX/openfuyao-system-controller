@@ -1555,6 +1555,7 @@ main(){
         shift
     done
 
+
     if [ -z "${REGISTRY}" ];then
         REGISTRY="${FUYAO_RGISTRY}"
     fi
