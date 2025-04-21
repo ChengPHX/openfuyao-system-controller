@@ -519,6 +519,21 @@ EOF
     sudo yq e ".registry.credentials.password = \"${HARBOR_REGISTRY_PASSWORD}\"" -i ./resource/helm-chart-repository/harbor-local-values.yaml
     sudo yq e ".database.internal.password = \"${HARBOR_DATABASE_PASSWORD}\"" -i ./resource/helm-chart-repository/harbor-local-values.yaml
 
+    info_log "modify redis version..."
+    # 提取 osImage
+    OS_IMAGE=$(kubectl get node node_name -o jsonpath='{.status.nodeInfo.osImage}')
+
+    # 提取 architecture
+    ARCH=$(kubectl get node node_name -o jsonpath='{.status.nodeInfo.architecture}')
+
+    echo "OS Image: $OS_IMAGE"
+    echo "Architecture: $ARCH"
+
+    if [[ "$OS_IMAGE" == *"openEuler 20.03"* && "$ARCH" == "arm64" ]]; then
+        sudo yq e '.redis.internal.image.repository = "harbor.openfuyao.com/openfuyao/harbor/redis" ' -i ./resource/helm-chart-repository/harbor-local-values.yaml
+        sudo yq e '.redis.internal.image.tag =  "v7.4.2"' -i ./resource/helm-chart-repository/harbor-local-values.yaml
+    fi
+
     download_charts_with_retry "${HARBOR_CHART_NAME}" "${LOCAL_HARBOR_CHART_VERSION}"
 
     local harbor_chart_path="./${CHART_PATH}/${HARBOR_CHART_NAME}-${LOCAL_HARBOR_CHART_VERSION}.tgz"
