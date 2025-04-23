@@ -382,8 +382,8 @@ function install_monitoring_service_enable_https() {
     if [ -d "${CHART_PATH}" ] && [ -f "${monitoring_service_chart_path}" ]; then
         helm install "${MONITORING_SERVICE_RELEASE_NAME}" "${monitoring_service_chart_path}" -n "${OPENFUYAO_SYSTEM_NAMESPACE}" \
             --set images.core.repository="${REGISTRY}"/monitoring-service \
-            --set images.busyBox.repository="${BUSY_BOX_REPOSITORY}" \
-            --set images.busyBox.tag="${BUSY_BOX_IMAGE_TAG}" \
+            --set images.busybox.repository="${BUSY_BOX_REPOSITORY}" \
+            --set images.busybox.tag="${BUSY_BOX_IMAGE_TAG}" \
             --set images.oauth.repository="${REGISTRY}"/oauth-proxy \
             --set enableOAuth=true \
             --set config.httpServerConfig.enableHttps=true \
@@ -399,8 +399,8 @@ function install_monitoring_service_disable_https() {
     if [ -d "${CHART_PATH}" ] && [ -f "${monitoring_service_chart_path}" ]; then
         helm install "${MONITORING_SERVICE_RELEASE_NAME}" "${monitoring_service_chart_path}" -n "${OPENFUYAO_SYSTEM_NAMESPACE}" \
             --set images.core.repository="${REGISTRY}"/monitoring-service \
-            --set images.busyBox.repository="${BUSY_BOX_REPOSITORY}" \
-            --set images.busyBox.tag="${BUSY_BOX_IMAGE_TAG}" \
+            --set images.busybox.repository="${BUSY_BOX_REPOSITORY}" \
+            --set images.busybox.tag="${BUSY_BOX_IMAGE_TAG}" \
             --set images.oauth.repository="${REGISTRY}"/oauth-proxy \
             --set enableOAuth=true \
             --set config.httpServerConfig.enableHttps=false
@@ -518,6 +518,20 @@ EOF
     sudo yq e ".harborAdminPassword = \"${HARBOR_ADMIN_PASSWORD}\"" -i ./resource/helm-chart-repository/harbor-local-values.yaml
     sudo yq e ".registry.credentials.password = \"${HARBOR_REGISTRY_PASSWORD}\"" -i ./resource/helm-chart-repository/harbor-local-values.yaml
     sudo yq e ".database.internal.password = \"${HARBOR_DATABASE_PASSWORD}\"" -i ./resource/helm-chart-repository/harbor-local-values.yaml
+
+    info_log "modify redis version..."
+    # 提取 osImage
+    OS_IMAGE=$(kubectl get node ${node_name} -o jsonpath='{.status.nodeInfo.osImage}')
+    # 提取 architecture
+    ARCH=$(kubectl get node ${node_name} -o jsonpath='{.status.nodeInfo.architecture}')
+    echo "OS Image: $OS_IMAGE"
+    echo "Architecture: $ARCH"
+
+    if [[ "$OS_IMAGE" == *"openEuler 20.03"* && "$ARCH" == "arm64" ]]; then
+        sudo yq e ".redis.internal.image.repository = \"${FUYAO_RGISTRY}/harbor/redis\" " -i ./resource/helm-chart-repository/harbor-local-values.yaml
+        sudo yq e '.redis.internal.image.tag =  "v7.4.2"' -i ./resource/helm-chart-repository/harbor-local-values.yaml
+        echo "yes"
+    fi
 
     download_charts_with_retry "${HARBOR_CHART_NAME}" "${LOCAL_HARBOR_CHART_VERSION}"
 
@@ -963,7 +977,7 @@ function install_marketplace_service_enable_https() {
         --set config.enableHttps=true,config.insecureSkipVerify=true \
         --set enableOAuth=true \
         --set symmetricKey.secretKey="$(openssl rand -base64 32)" \
-        --set oauthProxy.image.repository="${REGISTRY}"/oauth-proxy,oauthProxy.image.tag="${OAUTH_PROXY_IMAGE_TAG}" \
+        --set images.oauthProxy.repository="${REGISTRY}"/oauth-proxy,images.oauthProxy.tag="${OAUTH_PROXY_IMAGE_TAG}" \
         --set-file config.tlsCert="./${FUYAO_CERTS_PATH}/${MARKETPLACE_SERVICE}/${MARKETPLACE_SERVICE}.crt",config.tlsKey="./${FUYAO_CERTS_PATH}/${MARKETPLACE_SERVICE}/${MARKETPLACE_SERVICE}.key",config.rootCA="./${FUYAO_CERTS_PATH}/ca.crt" \
         --set thirdPartyImages.busyBox.repository="${BUSY_BOX_REPOSITORY}" \
         --set thirdPartyImages.busyBox.tag="${BUSY_BOX_IMAGE_TAG}"
@@ -976,7 +990,7 @@ function install_marketplace_service_disable_https() {
         --set config.enableHttps=false,config.insecureSkipVerify=true \
         --set enableOAuth=true \
         --set symmetricKey.secretKey="$(openssl rand -base64 32)" \
-        --set oauthProxy.image.repository="${REGISTRY}"/oauth-proxy,oauthProxy.image.tag="${OAUTH_PROXY_IMAGE_TAG}" \
+        --set images.oauthProxy.repository="${REGISTRY}"/oauth-proxy,images.oauthProxy.tag="${OAUTH_PROXY_IMAGE_TAG}" \
         --set thirdPartyImages.busyBox.repository="${BUSY_BOX_REPOSITORY}" \
         --set thirdPartyImages.busyBox.tag="${BUSY_BOX_IMAGE_TAG}"
 }
@@ -1077,8 +1091,8 @@ function install_web_terminal_service() {
     helm install "${WEB_TERMINAL_SERVICE_RELEASE_NAME}" "${web_terminal_service_chart_path}" -n "${OPENFUYAO_SYSTEM_NAMESPACE}" \
         --set images.core.repository="${REGISTRY}"/web-terminal-service,images.core.tag="${WEB_TERMINAL_SERVICE_IMAGE_TAG}" \
         --set kubectlImage.imagePath="${REGISTRY}"/kubectl-openfuyao:"${KUBECTL_OPENFUYAO_IMAGE_TAG}" \
-        --set thirdPartyImages.busyBox.repository="${BUSY_BOX_REPOSITORY}" \
-        --set thirdPartyImages.busyBox.tag="${BUSY_BOX_IMAGE_TAG}"
+        --set thirdPartyImage.busyBox.repository="${BUSY_BOX_REPOSITORY}" \
+        --set thirdPartyImage.busyBox.tag="${BUSY_BOX_IMAGE_TAG}"
 }
 
 function install_ingress_nginx() {
