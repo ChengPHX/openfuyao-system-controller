@@ -203,6 +203,7 @@ main(){
     if [ -z "${OPENFUYAO_REGISTRY}" ];then
         OPENFUYAO_REGISTRY="${FUYAO_RGISTRY}"
     fi
+    REGISTRY="${REGISTRY%/}"
 
     uninstall_console_website
     uninstall_console_service
