@@ -519,6 +519,7 @@ EOF
     sudo yq e ".registry.credentials.password = \"${HARBOR_REGISTRY_PASSWORD}\"" -i ./resource/helm-chart-repository/harbor-local-values.yaml
     sudo yq e ".database.internal.password = \"${HARBOR_DATABASE_PASSWORD}\"" -i ./resource/helm-chart-repository/harbor-local-values.yaml
 
+    # 开始修改redis版本
     info_log "modify redis version..."
     # 提取 osImage
     OS_IMAGE=$(kubectl get node ${node_name} -o jsonpath='{.status.nodeInfo.osImage}')
