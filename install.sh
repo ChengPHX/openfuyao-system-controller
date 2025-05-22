@@ -1447,6 +1447,67 @@ function usage() {
     echo "see source file"
 }
 
+ADDON_CHART_PATH="/root/addon_chart"
+
+function download_addon_charts_with_retry() {
+    local chart_name=$1
+    local chart_version=$2
+
+    if [ ! -d "${ADDON_CHART_PATH}" ]; then
+        mkdir -p "${ADDON_CHART_PATH}"
+    fi
+
+    local cur_path=$(pwd)
+    cd "${CHART_PATH}"  || fatal_log "Failed to change directory to ${CHART_PATH}"
+    if [ -f "${chart_name}-${chart_version}.tgz" ]; then
+        info_log "${chart_name}-${chart_version}.tgz already exists, skip downloading"
+        cd "${cur_path}" || fatal_log "Failed to change directory to ${cur_path}"
+        return
+    fi
+    info_log "Downloading ${chart_name} chart"
+
+    local attempts=0
+    while [ $attempts -lt 3 ]; do
+        helm fetch "${chart_name}" --repo "${OPENFUYAO_REPO}" --version "${chart_version}"
+        if [ $? -eq 0 ]; then
+            info_log "Successfully downloaded ${chart_name} chart"
+            break
+        else
+            ((attempts++))
+            sleep 2
+        fi
+    done
+
+    if [ $attempts -eq 3 ]; then
+        fatal_log "Failed to download $chart_name after 3 attempts."
+    fi
+
+    cd "${cur_path}" || fatal_log "Failed to change directory to ${cur_path}"
+    return
+}
+
+
+function install_addon() {
+    # 定义通用版本号常量
+    local chart_version="0.13.0"
+
+    # 定义组件列表数组
+    local addon_components=(
+        "multi-cluster-service"
+        "colocation-package"
+        "ray-package"
+        "logging-package"
+        "npu-operator"
+        "volcano-config-service"
+        "monitoring-dashboard"
+    )
+
+    # 统一下载流程
+    for component in "${addon_components[@]}"; do
+        download_addon_charts_with_retry "${component}" "${chart_version}"
+    done
+}
+
 # get-opt 参数
 main(){
     while true
@@ -1600,6 +1661,9 @@ main(){
     install_installer_website
     install_installer_service
     install_metrics_server
+
+    install_addon
+
     create_default_user
 
     ./postinstall.sh
