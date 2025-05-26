@@ -13,6 +13,7 @@
 
 # openFuyao官方helm chart仓
 FUYAO_REPO="https://harbor.openfuyao.com/chartrepo/openfuyao"
+FUYAO_ADDON_REPO="https://harbor.openfuyao.com/chartrepo/openfuyao_catalog"
 # openFuyao官方harbor仓
 FUYAO_RGISTRY="harbor.openfuyao.com/openfuyao"
 
@@ -30,6 +31,8 @@ BUSY_BOX_IMAGE_TAG="1.36.1"
 IMAGE_PATH="image"
 # 下载的chart存放路径
 CHART_PATH="chart"
+# 下载的扩展组件chart存放路径
+ADDON_CHART_PATH="addon_chart"
 # oauth-webhook tls 路径
 OAUTH_WEBHOOK_CHART_PATH="oauth-webhook-tls"
 OAUTH_WEBHOOK_TLS="oauth-webhook-tls"
