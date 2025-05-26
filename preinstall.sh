@@ -69,6 +69,16 @@ if kubectl get pod -n "${OPENFUYAO_SYSTEM_NAMESPACE}" | grep -q "${WEB_TERMINAL_
     WEB_TERMINAL_SERVICE_INSTALLED="true"
 fi
 
+if kubectl get pod -n "${OPENFUYAO_SYSTEM_NAMESPACE}" | grep -q "${INSTALLER_SERVICE}"; then
+    info_log "${INSTALLER_SERVICE} has been installed"
+    INSTALLER_SERVICE_INSTALLED="true"
+fi
+
+if kubectl get pod -n "${OPENFUYAO_SYSTEM_NAMESPACE}" | grep -q "${INSTALLER_WEBSITE}"; then
+    info_log "${INSTALLER_WEBSITE} has been installed"
+    INSTALLER_WEBSITE_INSTALLED="true"
+fi
+
 if kubectl get pod -n "${MONITOR_NAMESPACE}" | grep -q "${PROMETHEUS}"; then
     info_log "${PROMETHEUS} has been installed"
     KUBE_PROMETHEUS_INSTALLED="true"

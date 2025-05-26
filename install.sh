@@ -1447,8 +1447,6 @@ function usage() {
     echo "see source file"
 }
 
-ADDON_CHART_PATH="/root/addon_chart"
-
 function download_addon_charts_with_retry() {
     local chart_name=$1
     local chart_version=$2
@@ -1458,19 +1456,19 @@ function download_addon_charts_with_retry() {
     fi
 
     local cur_path=$(pwd)
-    cd "${CHART_PATH}"  || fatal_log "Failed to change directory to ${CHART_PATH}"
+    cd "${ADDON_CHART_PATH}"  || fatal_log "Failed to change directory to ${ADDON_CHART_PATH}"
     if [ -f "${chart_name}-${chart_version}.tgz" ]; then
         info_log "${chart_name}-${chart_version}.tgz already exists, skip downloading"
         cd "${cur_path}" || fatal_log "Failed to change directory to ${cur_path}"
         return
     fi
-    info_log "Downloading ${chart_name} chart"
+    info_log "Downloading ${chart_name} ${chart_version} chart"
 
     local attempts=0
     while [ $attempts -lt 3 ]; do
-        helm fetch "${chart_name}" --repo "${OPENFUYAO_REPO}" --version "${chart_version}"
+        helm fetch "${chart_name}" --repo "${FUYAO_ADDON_REPO}" --version "${chart_version}"
         if [ $? -eq 0 ]; then
-            info_log "Successfully downloaded ${chart_name} chart"
+            info_log "Successfully downloaded ${chart_name} ${chart_version} chart"
             break
         else
             ((attempts++))
@@ -1487,7 +1485,7 @@ function download_addon_charts_with_retry() {
 }
 
 
-function install_addon() {
+function download_addon_chart() {
     # 定义通用版本号常量
     local chart_version="0.13.0"
 
@@ -1662,7 +1660,7 @@ main(){
     install_installer_service
     install_metrics_server
 
-    install_addon
+    download_addon_chart
 
     create_default_user
 
