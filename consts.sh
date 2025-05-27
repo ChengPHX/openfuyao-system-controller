@@ -13,7 +13,7 @@
 
 # openFuyao官方helm chart仓
 FUYAO_REPO="https://harbor.openfuyao.com/chartrepo/openfuyao"
-FUYAO_ADDON_REPO="https://harbor.openfuyao.com/chartrepo/openfuyao_catalog"
+FUYAO_ADDON_REPO="https://harbor.openfuyao.com/chartrepo/openfuyao-catalog"
 # openFuyao官方harbor仓
 FUYAO_RGISTRY="harbor.openfuyao.com/openfuyao"
 
