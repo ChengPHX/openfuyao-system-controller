@@ -1466,7 +1466,7 @@ function download_addon_charts_with_retry() {
 
     local attempts=0
     while [ $attempts -lt 3 ]; do
-        helm fetch "${chart_name}" --repo "${FUYAO_ADDON_REPO}" --version "${chart_version}"
+        helm fetch "${chart_name}" --repo "${OPENFUYAO_REPO}" --version "${chart_version}"
         if [ $? -eq 0 ]; then
             info_log "Successfully downloaded ${chart_name} ${chart_version} chart"
             break
@@ -1484,8 +1484,68 @@ function download_addon_charts_with_retry() {
     return
 }
 
+function upload_addon_chart_to_local_harbor() {
+    local chart_name=$1
+    local chart_version=$2
+    local ip=$3
+    local port=$4
 
-function download_addon_chart() {
+    local cur_path=$(pwd)
+    cd "${ADDON_CHART_PATH}"  || fatal_log "Failed to change directory to ${ADDON_CHART_PATH}"
+    if [ -f "${chart_name}-${chart_version}.tgz" ]; then
+        info_log "${chart_name}-${chart_version}.tgz exists, continue upload"
+    else
+        info_log "${chart_name}-${chart_version}.tgz not exist, skip upload"
+        cd "${cur_path}" || fatal_log "Failed to change directory to ${cur_path}"
+        return
+    fi
+
+    local attempts=0
+    while [ $attempts -lt 3 ]; do
+        curl -u admin:${HARBOR_ADMIN_PASSWORD} -F "chart=@/root/addon_chart/${chart_name}-${chart_version}.tgz" -X POST http://${ip}:${port}/api/chartrepo/library/charts
+        if [ $? -eq 0 ]; then
+            info_log "Successfully uploaded ${chart_name} ${chart_version} chart"
+            break
+        else
+            ((attempts++))
+            sleep 2
+        fi
+    done
+
+    if [ $attempts -eq 3 ]; then
+        fatal_log "Failed to upload ${chart_name} ${chart_version} after 3 attempts."
+    fi
+
+    cd "${cur_path}" || fatal_log "Failed to change directory to ${cur_path}"
+    return
+}
+
+# 修改service类型为NodePort，对外暴露访问端口
+function mod_pod_svc() {
+    local space_name=$1
+    local pod_name=$2
+    local check_svc_ready_count=0
+    while (( check_svc_ready_count < 3 )); do
+        kubectl patch svc -n "${space_name}" "${pod_name}" -p '{"spec": {"type": "NodePort"}}'
+        if [ $? -eq 0 ]; then
+            info_log "Successfully patch svc ${space_name} ${pod_name}"
+            break
+        else
+            ((check_svc_ready_count++))
+            sleep 2
+        fi
+    done
+
+    if (( check_svc_ready_count == 3 )); then
+        fatal_log "Failed to patch svc ${space_name} ${pod_name} after 3 attempts."
+    fi
+}
+
+function upload_addon_chart() {
+    if [ "${IS_ONLINE}" == "true" ]; then
+        info_log "online deploy, not need upload charts"
+        return
+    fi
     # 定义通用版本号常量
     local chart_version="0.13.0"
 
@@ -1500,9 +1560,16 @@ function download_addon_chart() {
         "monitoring-dashboard"
     )
 
-    # 统一下载流程
+    mod_pod_svc "${OPENFUYAO_SYSTEM_NAMESPACE}" "local-harbor-core"
+    mod_pod_svc "${OPENFUYAO_SYSTEM_NAMESPACE}" "local-harbor"
+    sleep 2
+    svc_ip=$(ip route get 1 | awk '{print $7}' | head -1)
+    svc_port=$(kubectl get svc -n "${OPENFUYAO_SYSTEM_NAMESPACE}" "local-harbor" -o jsonpath='{.spec.ports[0].nodePort}')
+    info_log "offline deploy, upload chart to local harbor(ip: ${svc_ip}, port: ${svc_port}"
+
     for component in "${addon_components[@]}"; do
         download_addon_charts_with_retry "${component}" "${chart_version}"
+        upload_addon_chart_to_local_harbor "${component}" "${chart_version}" "${svc_ip}" "${svc_port}"
     done
 }
 
@@ -1616,6 +1683,17 @@ main(){
     if [ -z "${REGISTRY}" ];then
         REGISTRY="${FUYAO_RGISTRY}"
     fi
+
+    # 根据REGISTRY参数确定在线安装还是离线安装，在线：harbor.openfuyao.com/openfuyao  离线：deploy.bocloud.k8s:40443/kubernetes
+    substring="harbor.openfuyao.com"
+    if [[ "${REGISTRY}" == *"${substring}"* ]]; then
+        echo "online deploy"
+        IS_ONLINE="true"
+    else
+        echo "offline deploy"
+        IS_ONLINE="false"
+    fi
+
     REGISTRY="${REGISTRY%/}"
     BUSY_BOX_IMAGE="${REGISTRY}/busybox/busybox:1.36.1"
     BUSY_BOX_REPOSITORY="${REGISTRY}/busybox/busybox"
@@ -1660,7 +1738,7 @@ main(){
     install_installer_service
     install_metrics_server
 
-    download_addon_chart
+    upload_addon_chart
 
     create_default_user
 
