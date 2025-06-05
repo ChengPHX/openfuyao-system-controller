@@ -45,6 +45,8 @@ OPENFUYAO_SYSTEM_CONTROLLER_NAMESPACE="openfuyao-system-controller"
 SESSION_SECRET_NAMESPACE="session-secret"
 INGRESS_NGINX_NAMESPACE="ingress-nginx"
 MONITOR_NAMESPACE="monitoring"
+# aiaio 命名空间
+AIAIO_NAMESPACE="aiaio"
 
 # image tag
 CONSOLE_SERVICE_IMAGE_TAG="$OPENFUYAO_IMAGE_TAG"
@@ -83,6 +85,8 @@ USER_MANAGEMENT_OPERATOR_CHART_VERSION="$OPENFUYAO_CHART_VERSION"
 LOCAL_HARBOR_CHART_VERSION="$LOCAL_HARBOR_CHART_VERSION"
 # web-terminal-service chart 版本
 WEB_TERMINAL_SERVICE_CHART_VERSION="$OPENFUYAO_CHART_VERSION"
+# aiaio chart 版本
+AIAIO_CHART_VERSION="$OPENFUYAO_CHART_VERSION"
 
 # oauth-webhook release name
 OAUTH_WEBHOOK_RELEASE_NAME="oauth-webhook"
@@ -106,6 +110,8 @@ USER_MANAGEMENT_OPERATOR_RELEASE_NAME="user-management-operator"
 HARBOR_RELEASE_NAME="local-harbor"
 # web-terminal-service release name
 WEB_TERMINAL_SERVICE_RELEASE_NAME="web-terminal-service"
+# aiaio release name
+AIAIO_RELEASE_NAME="aiaio"
 
 
 INSTALLER_WEBSITE_IMAGE_TAG="$OPENFUYAO_IMAGE_TAG"
@@ -148,6 +154,8 @@ USER_MANAGEMENT_OPERATOR_CHART_NAME="user-management-operator"
 HARBOR_CHART_NAME="harbor"
 # web-terminal-service chart name
 WEB_TERMINAL_SERVICE_CHART_NAME="web-terminal-service"
+# aiaio chart name
+AIAIO_CHART_NAME="aiaio-installer"
 
 CONSOLE_SERVICE="console-service"
 CONSOLE_WEBSITE="console-website"
