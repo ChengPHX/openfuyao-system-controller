@@ -1100,7 +1100,9 @@ function install_aiaio() {
     OPENFUYAO_REPO="${OPENFUYAO_REPO}-catalog-pre"
     download_charts_with_retry "${AIAIO_CHART_NAME}" "${AIAIO_CHART_VERSION}"
     OPENFUYAO_REPO=${OPENFUYAO_REPO_OLD}
+
     info_log "Start installing ai-all-in-one"
+    create_namespace "${AIAIO_NAMESPACE}"
     local aiaio_chart_path="./${CHART_PATH}/${AIAIO_CHART_NAME}-${AIAIO_CHART_VERSION}.tgz"
     if [ -d "${CHART_PATH}" ] && [ -f "${aiaio_chart_path}" ]; then
         helm install "${AIAIO_RELEASE_NAME}" "${aiaio_chart_path}" -n "${AIAIO_NAMESPACE}"
