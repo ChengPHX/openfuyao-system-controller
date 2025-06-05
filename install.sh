@@ -1415,32 +1415,68 @@ function install_helm() {
     info_log "success install helm"
 }
 
-function delete_pod() {
-     local target_ip=$1
+# 定义函数：判断IP是否属于子网
+function is_ip_in_subnet() {
+    local ip="$1"
+    local subnet="$2"
 
-     local pod_list=$(kubectl get pod -A -o wide | awk 'NR > 1')
+    local network_addr="${subnet%/*}"
+    local prefix_length="${subnet#*/}"
 
-     while read -r pod_info; do
-        ip_part=$(echo "$pod_info" |  awk '{print $7}' |awk -F'.' '{print $1"."$2"."$3}')
+    # 将IP地址转换为整数
+    ip_to_int() {
+        local ip="$1"
+        local a b c d
+        IFS=. read -r a b c d <<< "$ip"
+        echo $((a * 256 ** 3 + b * 256 ** 2 + c * 256 + d))
+    }
 
-        if echo "$target_ip" | grep -q "$ip_part"; then
-            info_log "delete pod, the pod ip is $pod_ip"
-            kubectl delete pod "$(echo ${pod_info} | awk '{print $2}')" -n "$(echo ${pod_info} | awk '{print $1}')"
-        else
-            info_log "pod ip normal"
-        fi
-     done <<< "$pod_list"
+    local ip_int=$(ip_to_int "$ip")
+    local network_int=$(ip_to_int "$network_addr")
+    local mask_int=$((0xffffffff << (32 - prefix_length) & 0xffffffff))
+
+    if (( (ip_int & mask_int) == network_int )); then
+        return 0  # 属于子网
+    else
+        return 1  # 不属于子网
+    fi
 }
 
 function reboot_pods() {
      # 存在pod ip 分配错误问题，重启pod后可解决问题
-     IP=$(ip addr show nerdctl0 | grep -w inet | awk '{print $2}' | cut -d '/' -f 1)
-     if [ -n "$IP" ]; then
-         info_log "has nerdctl0 interface and get ip is ${IP}"
-         delete_pod "${IP}"
-     else
-         info_log "not found nerdctl0 or nerdctl0 not ip"
+     # 如何确认正常的pod ip，在下面范围中的ip可认为是正常的ip
+     ## 1、kubectl get node -A -owide 回显结果中的INTERNAL-IP字段
+     ## 2、kubectl get ippool -n default-ipv4-ippool -oyaml 回显结果中spec/cidr的网络段
+
+     # 获取所有 Node 的 InternalIP
+     NODE_IPS=$(kubectl get nodes -o json | jq -r '.items[].status.addresses[] | select(.type=="InternalIP") | .address')
+
+     # 获取 Calico IPPool 的 CIDR 网段
+     CALICO_CIDR=$(kubectl get ippools.crd.projectcalico.org default-ipv4-ippool -o json | jq -r '.spec.cidr')
+
+     # 检查是否获取到 IPPool
+     if [ -z "$CALICO_CIDR" ]; then
+         info_log "Calico IPPool not found!"
+         return
      fi
+
+     # 遍历所有 Pod，检查 IP 是否合法
+     kubectl get pods -A -o json | jq -r '.items[] | select(.status.podIP != null) | "\(.metadata.namespace) \(.metadata.name) \(.status.podIP)"' | while read -r ns pod ip; do
+         # 检查 Pod IP 是否在 Node IP 列表里
+         if grep -q "$ip" <<< "$NODE_IPS"; then
+             info_log "Pod $ns/$pod IP $ip is a Node IP, skipping..."
+             continue
+         fi
+
+         # 检查 Pod IP 是否在 Calico IPPool 网段
+         is_ip_in_subnet "$ip" "$CALICO_CIDR"
+         if [ $? -ne 0 ]; then
+             info_log "Pod $ns/$pod IP $ip is outside Calico IPPool $CALICO_CIDR, restarting..."
+             kubectl delete pod -n "$ns" "$pod" --force --grace-period=0
+         else
+             info_log "Pod $ns/$pod IP $ip is valid."
+         fi
+     done
 }
 
 function usage() {
