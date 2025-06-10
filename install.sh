@@ -530,7 +530,6 @@ EOF
     if [[ "$OS_IMAGE" == *"openEuler 20.03"* && "$ARCH" == "arm64" ]]; then
         sudo yq e ".redis.internal.image.repository = \"${FUYAO_RGISTRY}/harbor/redis\" " -i ./resource/helm-chart-repository/harbor-local-values.yaml
         sudo yq e '.redis.internal.image.tag =  "v7.4.2"' -i ./resource/helm-chart-repository/harbor-local-values.yaml
-        sudo yq e '.redis.internal.args = ["--ignore-warnings", "ARM64-COW-BUG"]' -i ./resource/helm-chart-repository/harbor-local-values.yaml
         echo "yes"
     fi
 
@@ -543,6 +542,18 @@ EOF
     else
         fatal_log "Harbor chart not found"
     fi
+
+    if [[ "$OS_IMAGE" == *"openEuler 20.03"* && "$ARCH" == "arm64" ]]; then
+        info_log "add redis startup args..."
+        kubectl patch statefulset -n openfuyao-system local-harbor-redis --type='json' -p='[
+          {
+            "op": "add",
+            "path": "/spec/template/spec/containers/0/args/",
+            "value": ["--ignore-warnings", "ARM64-COW-BUG"]
+          }
+        ]'
+    fi
+
     info_log "built-in Harbor installed"
 }
 
