@@ -543,15 +543,110 @@ EOF
         fatal_log "Harbor chart not found"
     fi
 
+    echo "DEBUG: $OS_IMAGE | $ARCH"
     if [[ "$OS_IMAGE" == *"openEuler 20.03"* && "$ARCH" == "arm64" ]]; then
-        info_log "add redis startup args..."
-        kubectl patch statefulset -n openfuyao-system local-harbor-redis --type='json' -p='[
-          {
-            "op": "add",
-            "path": "/spec/template/spec/containers/0/args/",
-            "value": ["--ignore-warnings", "ARM64-COW-BUG"]
-          }
-        ]'
+      # 等待 local-harbor-redis StatefulSet 对象被创建
+      info_log "开始等待 local-harbor-redis StatefulSet 对象创建..."
+      max_retries=24               # 最多重试次数
+      retry_interval=5             # 重试间隔（秒）
+
+      for ((i=1; i<=max_retries; i++)); do
+          if kubectl get statefulset local-harbor-redis -n openfuyao-system >/dev/null 2>&1; then
+              info_log "检测到 StatefulSet local-harbor-redis (尝试 $i/$max_retries)"
+              break
+          fi
+          info_log "未检测到 StatefulSet，${retry_interval}s 后重试 (尝试 $i/$max_retries)…"
+          sleep $retry_interval
+      done
+
+      # 超时判定
+      if (( i > max_retries )); then
+          error_log "ERROR: 等待 StatefulSet local-harbor-redis 创建超时"
+      fi
+
+      # Patch：给 Redis 容器追加启动参数
+      info_log "开始对 local-harbor-redis 添加 Redis 启动参数..."
+      kubectl patch statefulset -n openfuyao-system local-harbor-redis --type='json' -p='[
+        {
+          "op": "add",
+          "path": "/spec/template/spec/containers/0/args",
+          "value": [
+            "--ignore-warnings",
+            "ARM64-COW-BUG"
+          ]
+        }
+      ]'
+      if [[ $? -ne 0 ]]; then
+          error_log "ERROR: patch 操作失败，请检查 StatefulSet 配置或参数路径"
+      fi
+
+      kubectl get statefulset -n openfuyao-system local-harbor-redis -o jsonpath='{.spec.template.spec.containers[0].args}'
+      info_log "成功追加 Redis 启动参数：--ignore-warnings, ARM64-COW-BUG"
+
+      NAMESPACE="openfuyao-system"
+
+      echo "===== Harbor 组件重启 ====="
+      echo "注意: 将按顺序重建Redis、Jobservice和Core组件"
+
+      # 1. 重建Redis
+      echo ""
+      echo "步骤1: 重建Redis (StatefulSet)"
+      kubectl delete pod -n $NAMESPACE local-harbor-redis-0 --force --grace-period=0
+      echo "等待Redis启动..."
+      sleep 10  # 初始等待
+
+      # 等待Redis就绪
+      while true; do
+        STATUS=$(kubectl get pod -n $NAMESPACE local-harbor-redis-0 -o jsonpath='{.status.phase}' 2>/dev/null)
+        if [ "$STATUS" = "Running" ]; then
+          echo "Redis已运行"
+          break
+        else
+          echo "等待Redis启动...当前状态: ${STATUS:-未知}"
+          sleep 10
+        fi
+      done
+
+      # 2. 重启Jobservice
+      echo ""
+      echo "步骤2: 重启Jobservice (Deployment)"
+      kubectl rollout restart deployment -n $NAMESPACE local-harbor-jobservice
+      echo "等待Jobservice重建..."
+      sleep 10  # 初始等待
+
+      # 等待Jobservice就绪
+      while true; do
+        READY=$(kubectl get pods -n $NAMESPACE -l component=jobservice -o jsonpath='{.items[*].status.conditions[?(@.type=="Ready")].status}' 2>/dev/null)
+        if [ "$READY" = "True" ]; then
+          echo "Jobservice已就绪"
+          break
+        else
+          echo "等待Jobservice启动..."
+          sleep 10
+        fi
+      done
+
+      # 3. 重启Core
+      echo ""
+      echo "步骤3: 重启Core (Deployment)"
+      kubectl rollout restart deployment -n $NAMESPACE local-harbor-core
+      echo "等待Core重建..."
+      sleep 10  # 初始等待
+
+      # 等待Core就绪
+      while true; do
+        READY=$(kubectl get pods -n $NAMESPACE -l component=core -o jsonpath='{.items[*].status.conditions[?(@.type=="Ready")].status}' 2>/dev/null)
+        if [ "$READY" = "True" ]; then
+          echo "Core已就绪"
+          break
+        else
+          echo "等待Core启动..."
+          sleep 10
+        fi
+      done
+
+      echo "Finish modify local-harbor!"
+
     fi
 
     info_log "built-in Harbor installed"
