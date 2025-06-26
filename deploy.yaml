@@ -1,3 +1,14 @@
+kind: Secret
+metadata:
+  name: harbor-credentials
+  namespace: openfuyao-system-controller
+type: Opaque
+data:
+  HARBOR_ADMIN_PASSWORD:    SGFyYm9yQDEyMzQ1
+  HARBOR_DATABASE_PASSWORD: ZGJSb290MTIzNDU=
+  HARBOR_REGISTRY_PASSWORD: cmVnUm9vdDEyMzQ1
+
+---
 apiVersion: v1
 kind: Namespace
 metadata:
@@ -68,11 +79,20 @@ spec:
             - name: OAUTH_CERTS_EXPIRATION_TIME
               value: "876000h"
             - name: HARBOR_ADMIN_PASSWORD
-              value: "Harbor@12345"
+              valueFrom:
+                secretKeyRef:
+                  name: harbor-credentials
+                  key: HARBOR_ADMIN_PASSWORD
             - name: HARBOR_DATABASE_PASSWORD
-              value: "dbRoot12345"
+              valueFrom:
+                secretKeyRef:
+                  name: harbor-credentials
+                  key: HARBOR_DATABASE_PASSWORD
             - name: HARBOR_REGISTRY_PASSWORD
-              value: "regRoot12345"
+              valueFrom:
+                secretKeyRef:
+                  name: harbor-credentials
+                  key: HARBOR_REGISTRY_PASSWORD
             - name: HARBOR_REGISTRY_PV_SIZE
               value: "10Gi"
             - name: HARBOR_JOBSERVICE_PV_SIZE
