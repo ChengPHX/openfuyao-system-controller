@@ -294,7 +294,7 @@ spec:
     spec:
       containers:
       - name: create-etcd-certs-secret-${node_name}
-        image: ${REGISTRY}/openfuyao-system-controller:latest
+        image: ${REGISTRY}/openfuyao-system-controller:${OPENFUYAO_IMAGE_TAG}
         imagePullPolicy: IfNotPresent
         command:
           - /bin/sh
@@ -757,7 +757,7 @@ function modify_kubernetes_manifests_multi_node() {
                 openfuyao.io/${node_name}: ${node_name}
               containers:
               - name: modify-manifests-${node_name}
-                image: ${REGISTRY}/openfuyao-system-controller:latest
+                image: ${REGISTRY}/openfuyao-system-controller:${OPENFUYAO_IMAGE_TAG}
                 imagePullPolicy: IfNotPresent
                 command:
                   - /bin/sh
