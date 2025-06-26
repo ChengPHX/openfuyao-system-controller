@@ -270,6 +270,21 @@ function install_kube_prometheus() {
     info_log "Start installing kube_prometheus"
     create_namespace "${MONITOR_NAMESPACE}"
 
+   control_plane_nodes=$(kubectl get nodes -l node-role.kubernetes.io/control-plane -o custom-columns='NAME:.metadata.name' | awk 'NR > 1')
+    master_nodes=$(kubectl get nodes -l node-role.kubernetes.io/master -o custom-columns='NAME:.metadata.name' | awk 'NR > 1')
+    merged_nodes=$(echo -e "$control_plane_nodes\n$master_nodes" | sed '/^\s*$/d')
+    if [ -z "$merged_nodes" ]; then
+        fatal_log "not found control plane nodes"
+    else
+        unique_nodes=$(echo "$merged_nodes" | sort -u)
+        info_log "control plane nodes: $unique_nodes"
+    fi
+
+    # 取首个节点名
+    node_name=$(printf '%s\n' "$unique_nodes" | head -n1)
+    info_log "get secret on node $node_name"
+    kubectl label nodes "$node_name" openfuyao.io/"${node_name}"="${node_name}"
+
     pki_path=$(kubectl describe cm kubeadm-config -n  kube-system | grep certificatesDir | awk '{print $2}')
     if [ -z "$pki_path" ]; then
         info_log "pki_path is empty, use default value"
@@ -292,6 +307,8 @@ metadata:
 spec:
   template:
     spec:
+      nodeSelector:
+        openfuyao.io/${node_name}: ${node_name}
       containers:
       - name: create-etcd-certs-secret-${node_name}
         image: ${REGISTRY}/openfuyao-system-controller:latest
