@@ -1648,6 +1648,7 @@ function upload_addon_chart_to_local_harbor() {
     local chart_name=$1
     local chart_version=$2
     local ip=$3
+    local port=$4
 
     local cur_path=$(pwd)
     cd "${ADDON_CHART_PATH}"  || fatal_log "Failed to change directory to ${ADDON_CHART_PATH}"
@@ -1663,7 +1664,7 @@ function upload_addon_chart_to_local_harbor() {
     while [ $attempts -lt 3 ]; do
         curl -u admin:${HARBOR_ADMIN_PASSWORD} \
           -F "chart=@${ADDON_CHART_PATH}/${chart_name}-${chart_version}.tgz" \
-          https://${ip}:31616/local-harbor/api/chartrepo/library/charts -k
+          https://${ip}:${port}/local-harbor/api/chartrepo/library/charts -k
 
         if [ $? -eq 0 ]; then
             info_log "Successfully uploaded ${chart_name} ${chart_version} chart"
@@ -1742,9 +1743,15 @@ function upload_addon_chart() {
     ip_addr=$(echo $api_server | sed 's#https://##; s#:6443##')
     info_log "offline deploy, upload chart to local harbor(ip: ${ip_addr}"
 
+    port=$(kubectl get svc -n $INGRESS_NGINX_NAMESPACE $INGRESS_NGINX_CONTROLLER -o jsonpath='{.spec.ports[?(@.port==443)].nodePort}')
+    if [ -z "$port" ]; then
+        info_log "get ingress-nginx-controller NodePort fail"
+        return
+    fi
+
     for component in "${addon_components[@]}"; do
         download_addon_charts_with_retry "${component}" "${chart_version}"
-        upload_addon_chart_to_local_harbor "${component}" "${chart_version}" "${ip_addr}"
+        upload_addon_chart_to_local_harbor "${component}" "${chart_version}" "${ip_addr}" "${port}"
     done
 }
 
