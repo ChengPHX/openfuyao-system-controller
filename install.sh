@@ -1648,7 +1648,6 @@ function upload_addon_chart_to_local_harbor() {
     local chart_name=$1
     local chart_version=$2
     local ip=$3
-    local port=$4
 
     local cur_path=$(pwd)
     cd "${ADDON_CHART_PATH}"  || fatal_log "Failed to change directory to ${ADDON_CHART_PATH}"
@@ -1662,7 +1661,10 @@ function upload_addon_chart_to_local_harbor() {
 
     local attempts=0
     while [ $attempts -lt 3 ]; do
-        curl -u admin:${HARBOR_ADMIN_PASSWORD} -F "chart=@${ADDON_CHART_PATH}/${chart_name}-${chart_version}.tgz" -X POST http://${ip}:${port}/api/chartrepo/library/charts
+        curl -u admin:${HARBOR_ADMIN_PASSWORD} \
+          -F "chart=@${ADDON_CHART_PATH}/${chart_name}-${chart_version}.tgz" \
+          https://${ip}:31616/local-harbor/api/chartrepo/library/charts -k
+
         if [ $? -eq 0 ]; then
             info_log "Successfully uploaded ${chart_name} ${chart_version} chart"
             break
@@ -1680,30 +1682,46 @@ function upload_addon_chart_to_local_harbor() {
     return
 }
 
-# 修改service类型为NodePort，对外暴露访问端口
-function mod_pod_svc() {
-    local space_name=$1
-    local pod_name=$2
-    local check_svc_ready_count=0
-    while (( check_svc_ready_count < 3 )); do
-        kubectl patch svc -n "${space_name}" "${pod_name}" -p '{"spec": {"type": "NodePort"}}'
-        if [ $? -eq 0 ]; then
-            info_log "Successfully patch svc ${space_name} ${pod_name}"
-            break
+function start_harbor_ingress() {
+    info_log "offline deploy, need add local harbor ingress"
+    output=$(kubectl apply -f ./resource/helm-chart-repository/harbor-ingress.yaml 2>&1)
+    info_log "$output"
+    # 配置参数
+    INGRESS_NAME="harbor-chart-ingress"
+    NAMESPACE="openfuyao-system"
+    TIMEOUT_SECONDS=120    # 总超时时间（2分钟）
+    CHECK_INTERVAL=5       # 检查间隔（5秒）
+
+    # 计算最大重试次数
+    MAX_RETRIES=$((TIMEOUT_SECONDS / CHECK_INTERVAL))
+
+    info_log "start observe Ingress $INGRESS_NAME address（timeout：$TIMEOUT_SECONDS s, interval：$CHECK_INTERVAL s）..."
+
+    for ((i=1; i<=MAX_RETRIES; i++)); do
+        ADDRESS=$(kubectl get ingress -n $NAMESPACE $INGRESS_NAME -o jsonpath='{.status.loadBalancer.ingress[0].ip}')
+
+        if [ -n "$ADDRESS" ]; then
+            info_log "observe ok：Ingress $INGRESS_NAME address = $ADDRESS"
+            return 0
         else
-            ((check_svc_ready_count++))
-            sleep 2
+            info_log "time $i/$MAX_RETRIES try..."
+            sleep $CHECK_INTERVAL
         fi
     done
 
-    if (( check_svc_ready_count == 3 )); then
-        fatal_log "Failed to patch svc ${space_name} ${pod_name} after 3 attempts."
-    fi
+    return 1
 }
 
 function upload_addon_chart() {
     if [ "${IS_ONLINE}" == "true" ]; then
         info_log "online deploy, not need upload charts"
+        return
+    fi
+    start_harbor_ingress
+    if [ $? -eq 0 ]; then
+        info_log "harbor ingress start ok"
+    else
+        fatal_log "harbor ingress start fail"
         return
     fi
     # 定义通用版本号常量
@@ -1720,16 +1738,13 @@ function upload_addon_chart() {
         "monitoring-dashboard"
     )
 
-    mod_pod_svc "${OPENFUYAO_SYSTEM_NAMESPACE}" "local-harbor-core"
-    mod_pod_svc "${OPENFUYAO_SYSTEM_NAMESPACE}" "local-harbor"
-    sleep 2
-    svc_ip=$(ip route get 1 | awk '{print $7}' | head -1)
-    svc_port=$(kubectl get svc -n "${OPENFUYAO_SYSTEM_NAMESPACE}" "local-harbor" -o jsonpath='{.spec.ports[0].nodePort}')
-    info_log "offline deploy, upload chart to local harbor(ip: ${svc_ip}, port: ${svc_port}"
+    api_server=$(kubectl config view --minify -o jsonpath='{.clusters[0].cluster.server}')
+    ip_addr=$(echo $api_server | sed 's#https://##; s#:6443##')
+    info_log "offline deploy, upload chart to local harbor(ip: ${ip_addr}"
 
     for component in "${addon_components[@]}"; do
         download_addon_charts_with_retry "${component}" "${chart_version}"
-        upload_addon_chart_to_local_harbor "${component}" "${chart_version}" "${svc_ip}" "${svc_port}"
+        upload_addon_chart_to_local_harbor "${component}" "${chart_version}" "${ip_addr}"
     done
 }
 
