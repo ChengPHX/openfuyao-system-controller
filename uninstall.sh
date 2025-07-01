@@ -122,6 +122,13 @@ EOF
     info_log "removing pv & pvc..."
     kubectl delete -f ./resource/helm-chart-repository/harbor-local-pv.yaml
 
+    # remove local harbor ingress
+    if [ "${IS_ONLINE}" == "false" ]; then
+        info_log "offline deploy, need del local harbor ingress"
+        output=$(kubectl delete -f ./resource/helm-chart-repository/harbor-ingress.yaml 2>&1)
+        info_log "$output"
+    fi
+
     info_log "built-in Harbor uninstalled"
 }
 
@@ -204,6 +211,16 @@ main(){
         OPENFUYAO_REGISTRY="${FUYAO_RGISTRY}"
     fi
     OPENFUYAO_REGISTRY="${OPENFUYAO_REGISTRY%/}"
+
+    # 根据OPENFUYAO_REGISTRY参数确定在线安装还是离线安装，在线：harbor.openfuyao.com/openfuyao  离线：deploy.bocloud.k8s:40443/kubernetes
+    substring="harbor.openfuyao.com"
+    if [[ "${OPENFUYAO_REGISTRY}" == *"${substring}"* ]]; then
+        echo "online uninstall"
+        IS_ONLINE="true"
+    else
+        echo "offline uninstall"
+        IS_ONLINE="false"
+    fi
 
     uninstall_console_website
     uninstall_console_service
