@@ -212,8 +212,8 @@ main(){
     fi
     OPENFUYAO_REGISTRY="${OPENFUYAO_REGISTRY%/}"
 
-    # 根据OPENFUYAO_REGISTRY参数确定在线安装还是离线安装，在线：harbor.openfuyao.com/openfuyao  离线：deploy.bocloud.k8s:40443/kubernetes
-    substring="harbor.openfuyao.com"
+    # 根据OPENFUYAO_REGISTRY参数确定在线安装还是离线安装，在线：cr.openfuyao.cn/openfuyao  离线：deploy.bocloud.k8s:40443/kubernetes
+    substring="cr.openfuyao.cn"
     if [[ "${OPENFUYAO_REGISTRY}" == *"${substring}"* ]]; then
         echo "online uninstall"
         IS_ONLINE="true"

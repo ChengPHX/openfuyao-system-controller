@@ -1,4 +1,4 @@
-# syntax=harbor.openfuyao.com/infra/dockerfile:1.9.0
+# syntax=docker/dockerfile:latest
 
 #######################################################################
 # Copyright (c) 2024 Huawei Technologies Co., Ltd.

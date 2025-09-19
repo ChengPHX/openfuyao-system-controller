@@ -10,7 +10,7 @@ metadata:
   name: main
   namespace: monitoring
 spec:
-  image: harbor.openfuyao.com/openfuyao/prometheus/alertmanager:v0.27.0
+  image: cr.openfuyao.cn/openfuyao/prometheus/alertmanager:v0.27.0
   nodeSelector:
     kubernetes.io/os: linux
   podMetadata:

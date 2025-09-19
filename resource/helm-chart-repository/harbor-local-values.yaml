@@ -58,23 +58,23 @@ nginx:
   tolerations:
     - operator: "Exists"
   image:
-    repository: harbor.openfuyao.com/openfuyao/harbor/nginx-photon
+    repository: cr.openfuyao.cn/openfuyao/harbor/nginx-photon
     tag: v2.7.0
 portal:
   image:
-    repository: harbor.openfuyao.com/openfuyao/harbor/harbor-portal
+    repository: cr.openfuyao.cn/openfuyao/harbor/harbor-portal
     tag: v2.7.0
   tolerations:
     - operator: "Exists"
 core:
   image:
-    repository: harbor.openfuyao.com/openfuyao/harbor/harbor-core
+    repository: cr.openfuyao.cn/openfuyao/harbor/harbor-core
     tag: v2.7.0
   tolerations:
     - operator: "Exists"
 jobservice:
   image:
-    repository: harbor.openfuyao.com/openfuyao/harbor/harbor-jobservice
+    repository: cr.openfuyao.cn/openfuyao/harbor/harbor-jobservice
     tag: v2.7.0
   nodeSelector:
     fuyao-harbor-local-install-node:
@@ -86,20 +86,20 @@ registry:
     password:
   registry:
     image:
-      repository: harbor.openfuyao.com/openfuyao/harbor/registry-photon
+      repository: cr.openfuyao.cn/openfuyao/harbor/registry-photon
       tag: v2.7.0
   nodeSelector:
     fuyao-harbor-local-install-node:
       "{NODE_NAME}"
   controller:
     image:
-      repository: harbor.openfuyao.com/openfuyao/harbor/harbor-registryctl
+      repository: cr.openfuyao.cn/openfuyao/harbor/harbor-registryctl
       tag: v2.7.0
   tolerations:
     - operator: "Exists"
 chartmuseum:
   image:
-    repository: harbor.openfuyao.com/openfuyao/harbor/chartmuseum-photon
+    repository: cr.openfuyao.cn/openfuyao/harbor/chartmuseum-photon
     tag: v2.7.0
   nodeSelector:
     fuyao-harbor-local-install-node:
@@ -110,7 +110,7 @@ database:
   internal:
     password:
     image:
-      repository: harbor.openfuyao.com/openfuyao/harbor/harbor-db
+      repository: cr.openfuyao.cn/openfuyao/harbor/harbor-db
       tag: v2.7.0
     nodeSelector:
       fuyao-harbor-local-install-node:
@@ -120,7 +120,7 @@ database:
 redis:
   internal:
     image:
-      repository: harbor.openfuyao.com/openfuyao/harbor/redis-photon
+      repository: cr.openfuyao.cn/openfuyao/harbor/redis-photon
       tag: v2.7.0
     nodeSelector:
       fuyao-harbor-local-install-node:
@@ -129,7 +129,7 @@ redis:
       - operator: "Exists"
 exporter:
   image:
-    repository: harbor.openfuyao.com/openfuyao/harbor/harbor-exporter
+    repository: cr.openfuyao.cn/openfuyao/harbor/harbor-exporter
     tag: v2.7.0
   tolerations:
     - operator: "Exists"
