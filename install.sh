@@ -1726,7 +1726,7 @@ function upload_addon_chart() {
         return
     fi
     # 定义通用版本号常量
-    local chart_version="0.0.0-latest"
+    local chart_version="0.15.0"
 
     # 定义组件列表数组
     local addon_components=(
