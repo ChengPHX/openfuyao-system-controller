@@ -42,6 +42,11 @@ function download_charts_with_retry() {
     local attempts=0
     while [ $attempts -lt 3 ]; do
         helm fetch "${chart_name}" --repo "${OPENFUYAO_REPO}" --version "${chart_version}"
+        if [ "$IS_ONLINE" = "false" ]; then
+            helm fetch "${chart_name}" --repo "${OPENFUYAO_REPO}" --version "${chart_version}"
+        else
+            helm fetch "${FUYAO_REPO}/${chart_name}" --version "${chart_version}"
+        fi
         if [ $? -eq 0 ]; then
             info_log "Successfully downloaded ${chart_name} chart"
             break
@@ -1228,7 +1233,9 @@ function install_ingress_nginx() {
     info_log "Start installing ingress-nginx"
     create_namespace "${INGRESS_NGINX_NAMESPACE}"
     create_ingress_nginx_tls_secret
-    sudo sed -i "s|${FUYAO_RGISTRY}|${REGISTRY}|g" ./resource/ingress-nginx/ingress-nginx.yaml
+    if [ "$IS_ONLINE" = "false" ]; then
+        sudo sed -i "s|${FUYAO_HUBREGISTRY}|${REGISTRY}|g" ./resource/ingress-nginx/ingress-nginx.yaml
+    fi
     kubectl create -f ./resource/ingress-nginx/ingress-nginx.yaml
     info_log "success install ingress-nginx"
 }
@@ -1877,8 +1884,7 @@ main(){
     fi
 
     REGISTRY="${REGISTRY%/}"
-    BUSY_BOX_IMAGE="${REGISTRY}/busybox/busybox:1.36.1"
-    BUSY_BOX_REPOSITORY="${REGISTRY}/busybox/busybox"
+    BUSY_BOX_REPOSITORY="${FUYAO_HUBREGISTRY}/busybox"
 
     if [ -z "${ENABLE_HTTPS}" ];then
         ENABLE_HTTPS="true"
