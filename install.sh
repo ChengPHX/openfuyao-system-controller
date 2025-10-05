@@ -41,7 +41,7 @@ function download_charts_with_retry() {
 
     local attempts=0
     while [ $attempts -lt 3 ]; do
-        if [ "$IS_ONLINE" = "false" ]; then
+        if [ "${IS_ONLINE}" = "false" ]; then
             helm fetch "${chart_name}" --repo "${OPENFUYAO_REPO}" --version "${chart_version}"
         else
             helm fetch "${FUYAO_REPO}/${chart_name}" --version "${chart_version}"
@@ -1630,7 +1630,7 @@ function download_addon_charts_with_retry() {
 
     local attempts=0
     while [ $attempts -lt 3 ]; do
-        if [ "$IS_ONLINE" = "false" ]; then
+        if [ "${IS_ONLINE}" = "false" ]; then
             helm fetch "${chart_name}" --repo "${OPENFUYAO_REPO}" --version "${chart_version}"
         else
             helm fetch "${FUYAO_REPO}/${chart_name}" --version "${chart_version}"
