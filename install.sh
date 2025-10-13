@@ -549,7 +549,7 @@ EOF
     echo "Architecture: $ARCH"
 
     if [[ "$OS_IMAGE" == *"openEuler 20.03"* && "$ARCH" == "arm64" ]]; then
-        sudo yq e ".redis.internal.image.repository = \"${FUYAO_RGISTRY}/harbor/redis\" " -i ./resource/helm-chart-repository/harbor-local-values.yaml
+        sudo yq e ".redis.internal.image.repository = \"${REGISTRY}/harbor/redis\" " -i ./resource/helm-chart-repository/harbor-local-values.yaml
         sudo yq e '.redis.internal.image.tag =  "v7.4.2"' -i ./resource/helm-chart-repository/harbor-local-values.yaml
         echo "yes"
     fi
