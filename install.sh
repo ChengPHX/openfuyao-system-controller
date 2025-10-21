@@ -1218,7 +1218,7 @@ function install_web_terminal_service() {
 
     helm install "${WEB_TERMINAL_SERVICE_RELEASE_NAME}" "${web_terminal_service_chart_path}" -n "${OPENFUYAO_SYSTEM_NAMESPACE}" \
         --set images.core.repository="${REGISTRY}"/web-terminal-service,images.core.tag="${WEB_TERMINAL_SERVICE_IMAGE_TAG}" \
-        --set kubectlImage.imagePath="${REGISTRY}"/kubectl-openfuyao:"${KUBECTL_OPENFUYAO_IMAGE_TAG}" \
+        --set images.kubectl.repository="${REGISTRY}"/kubectl-openfuyao,images.kubectl.tag="${WEB_TERMINAL_SERVICE_IMAGE_TAG}" \
         --set thirdPartyImage.busyBox.repository="${BUSY_BOX_REPOSITORY}" \
         --set thirdPartyImage.busyBox.tag="${BUSY_BOX_IMAGE_TAG}"
 }
