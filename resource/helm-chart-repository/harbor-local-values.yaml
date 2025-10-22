@@ -120,8 +120,8 @@ database:
 redis:
   internal:
     image:
-      repository: cr.openfuyao.cn/openfuyao/harbor/redis-photon
-      tag: v2.7.0
+      repository: cr.openfuyao.cn/openfuyao/redis
+      tag: 7.2.11
     nodeSelector:
       fuyao-harbor-local-install-node:
         "{NODE_NAME}"
