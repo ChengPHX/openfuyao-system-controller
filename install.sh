@@ -1924,8 +1924,8 @@ main(){
     install_plugin_management_service
     install_user_management_operator
     install_web_terminal_service
-    install_installer_website
-    install_installer_service
+    # install_installer_website
+    # install_installer_service
     install_metrics_server
 
     upload_addon_chart
