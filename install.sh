@@ -14,6 +14,7 @@
 source ./log.sh
 source ./consts.sh
 source ./preinstall.sh
+source ./utils.sh
 
 OS=$(echo `uname`|tr '[:upper:]' '[:lower:]')
 ARCH=$(uname -m)
@@ -61,6 +62,36 @@ function download_charts_with_retry() {
 
     cd "${cur_path}" || fatal_log "Failed to change directory to ${cur_path}"
     return
+}
+
+function get_cm_image_tag() {
+    local cm_name="$1"
+    local ns="$2"
+    local img_name="$3"
+    local temp_yaml="/tmp/cm-$$"
+
+    if ! kubectl get configmap "$cm_name" -n "$ns" -o go-template='{{index .data "patch-data"}}' > "$temp_yaml"; then
+        info_log "Failed to fetch ConfigMap '$cm_name' in namespace '$ns'"
+        rm -f "$temp_yaml"
+        return 1
+    fi
+
+    if [ ! -s "$temp_yaml" ]; then
+        info_log "ConfigMap key 'patch-data' is empty"
+        rm -f "$temp_yaml"
+        return 1
+    fi
+
+    local tag
+    tag=$(yq eval ".repos[].subImages[].images[] | select(.name == \"$img_name\") | .tag[0] // \"\"" "$temp_yaml" 2>/dev/null)
+    rm -f "$temp_yaml"
+
+    if [ -z "$tag" ]; then
+        info_log "No tag found for image '$img_name'"
+        return 1
+    fi
+
+    echo "$tag"
 }
 
 function install_installer_website() {
@@ -254,6 +285,17 @@ function install_metrics_server() {
         return
     fi
     info_log "Start installing metrics-server"
+
+    METRICS_TAG=$(get_cm_image_tag "patch-config" "openfuyao-system-controller" "metrics-server") || {
+        info_log "Failed to get metrics-server tag"
+        return
+    }
+    info_log "Print metrics-server Tag: $METRICS_TAG"
+    # use input metrics server image tag
+    YAML_FILE="./resource/metrics-server/metrics-server.yaml"
+    IMAGE_NAME="metrics-server"
+    yq eval "(.. | select(has(\"image\") and (.image | contains(\"$IMAGE_NAME\"))).image) |= sub(\":.*\", \":$METRICS_TAG\")" "$YAML_FILE" > "${YAML_FILE}.tmp" && mv -f "${YAML_FILE}.tmp" "$YAML_FILE"
+
     sudo sed -i "s|registry.k8s.io|${REGISTRY}|g" ./resource/metrics-server/metrics-server.yaml
 
     if [ -f "/etc/kubernetes/pki/front-proxy-ca.crt" ] && ! kubectl get secret front-proxy-ca-cert -n kube-system 2>/dev/null 1>/dev/null; then
@@ -357,6 +399,131 @@ EOF
 
     kubectl apply -f ./resource/kube-prometheus/kubernetes-components-service/
     info_log "Completing the installation of kube-prometheus service"
+
+    # 处理  ./resource/kube-prometheus/nodeExporter-daemonset.yaml
+    NODE_EXPORTER_TAG=$(get_cm_image_tag "patch-config" "openfuyao-system-controller" "node-exporter") || {
+      info_log "Failed to get node-exporter tag"
+      return
+    }
+    info_log "Print node-exporter tag: $NODE_EXPORTER_TAG"
+    # use input node-exporter image tag
+    YAML_FILE="./resource/kube-prometheus/nodeExporter-daemonset.yaml"
+    IMAGE_NAME="node-exporter"
+    yq eval "(.. | select(has(\"image\") and (.image | contains(\"$IMAGE_NAME\"))).image) |= sub(\":.*\", \":$NODE_EXPORTER_TAG\")" "$YAML_FILE" > "${YAML_FILE}.tmp" && mv -f "${YAML_FILE}.tmp" "$YAML_FILE"
+
+    KUBE_RBAC_PROXY_TAG=$(get_cm_image_tag "patch-config" "openfuyao-system-controller" "kube-rbac-proxy") || {
+      info_log "Failed to get kube-rbac-proxy tag"
+      return
+    }
+    info_log "Print kube-rbac-proxy tag: $KUBE_RBAC_PROXY_TAG"
+    # use input kube-rbac-proxy image tag
+    YAML_FILE="./resource/kube-prometheus/nodeExporter-daemonset.yaml"
+    IMAGE_NAME="kube-rbac-proxy"
+    yq eval "(.. | select(has(\"image\") and (.image | contains(\"$IMAGE_NAME\"))).image) |= sub(\":.*\", \":$KUBE_RBAC_PROXY_TAG\")" "$YAML_FILE" > "${YAML_FILE}.tmp" && mv -f "${YAML_FILE}.tmp" "$YAML_FILE"
+
+    # 处理  ./resource/kube-prometheus/alertmanager-alertmanager.yaml
+    ALERTMANAGER_TAG=$(get_cm_image_tag "patch-config" "openfuyao-system-controller" "alertmanager") || {
+      info_log "Failed to get alertmanager tag"
+      return
+    }
+    info_log "Print alertmanager tag: $ALERTMANAGER_TAG"
+    # use input alertmanager image tag
+    YAML_FILE="./resource/kube-prometheus/alertmanager-alertmanager.yaml"
+    IMAGE_NAME="alertmanager"
+    yq eval "(.. | select(has(\"image\") and (.image | contains(\"$IMAGE_NAME\"))).image) |= sub(\":.*\", \":$ALERTMANAGER_TAG\")" "$YAML_FILE" > "${YAML_FILE}.tmp" && mv -f "${YAML_FILE}.tmp" "$YAML_FILE"
+
+    # 处理  ./resource/kube-prometheus/prometheus-prometheus.yaml
+    PROMETHEUS_TAG=$(get_cm_image_tag "patch-config" "openfuyao-system-controller" "prometheus") || {
+      info_log "Failed to get prometheus tag"
+      return
+    }
+    info_log "Print prometheus tag: $PROMETHEUS_TAG"
+    # use input prometheus image tag
+    YAML_FILE="./resource/kube-prometheus/prometheus-prometheus.yaml"
+    IMAGE_NAME="prometheus"
+    yq eval "(.. | select(has(\"image\") and (.image | contains(\"$IMAGE_NAME\"))).image) |= sub(\":.*\", \":$PROMETHEUS_TAG\")" "$YAML_FILE" > "${YAML_FILE}.tmp" && mv -f "${YAML_FILE}.tmp" "$YAML_FILE"
+
+    # 处理  ./resource/kube-prometheus/prometheusOperator-deployment.yaml
+    PROMETHEUS_OPERATOR_TAG=$(get_cm_image_tag "patch-config" "openfuyao-system-controller" "prometheus-operator") || {
+      info_log "Failed to get prometheus-operator tag"
+      return
+    }
+    info_log "Print prometheus-operator tag: $PROMETHEUS_OPERATOR_TAG"
+    # use input prometheus-operator image tag
+    YAML_FILE="./resource/kube-prometheus/prometheusOperator-deployment.yaml"
+    IMAGE_NAME="prometheus-operator"
+    yq eval "(.. | select(has(\"image\") and (.image | contains(\"$IMAGE_NAME\"))).image) |= sub(\":.*\", \":$PROMETHEUS_OPERATOR_TAG\")" "$YAML_FILE" > "${YAML_FILE}.tmp" && mv -f "${YAML_FILE}.tmp" "$YAML_FILE"
+
+    PROMETHEUS_CONFIG_RELOADER_TAG=$(get_cm_image_tag "patch-config" "openfuyao-system-controller" "prometheus-config-reloader") || {
+      info_log "Failed to get prometheus-config-reloader tag"
+      return
+    }
+    info_log "Print prometheus-config-reloader tag: $PROMETHEUS_OPERATOR_TAG"
+    # use input prometheus-config-reloader image tag
+    YAML_FILE="./resource/kube-prometheus/prometheusOperator-deployment.yaml"
+    sed -i "s|\(--prometheus-config-reloader=[^:]*\):[^[:space:]]*|\1:$PROMETHEUS_CONFIG_RELOADER_TAG|" "$YAML_FILE"
+
+    KUBE_RBAC_PROXY_TAG=$(get_cm_image_tag "patch-config" "openfuyao-system-controller" "kube-rbac-proxy") || {
+      info_log "Failed to get kube-rbac-proxy tag"
+      return
+    }
+    info_log "Print kube-rbac-proxy tag: $KUBE_RBAC_PROXY_TAG"
+    # use input kube-rbac-proxy image tag
+    YAML_FILE="./resource/kube-prometheus/prometheusOperator-deployment.yaml"
+    IMAGE_NAME="kube-rbac-proxy"
+    yq eval "(.. | select(has(\"image\") and (.image | contains(\"$IMAGE_NAME\"))).image) |= sub(\":.*\", \":$KUBE_RBAC_PROXY_TAG\")" "$YAML_FILE" > "${YAML_FILE}.tmp" && mv -f "${YAML_FILE}.tmp" "$YAML_FILE"
+
+    # 处理  ./resource/kube-prometheus/blackboxExporter-deployment.yaml
+    BLOCKBOX_EXPORTER_TAG=$(get_cm_image_tag "patch-config" "openfuyao-system-controller" "blackbox-exporter") || {
+      info_log "Failed to get blackbox-exporter tag"
+      return
+    }
+    info_log "Print blackbox-exporter tag: $BLOCKBOX_EXPORTER_TAG"
+    # use input blackbox-exporter image tag
+    YAML_FILE="./resource/kube-prometheus/blackboxExporter-deployment.yaml"
+    IMAGE_NAME="blackbox-exporter"
+    yq eval "(.. | select(has(\"image\") and (.image | contains(\"$IMAGE_NAME\"))).image) |= sub(\":.*\", \":$BLOCKBOX_EXPORTER_TAG\")" "$YAML_FILE" > "${YAML_FILE}.tmp" && mv -f "${YAML_FILE}.tmp" "$YAML_FILE"
+
+    CONFIGMAP_RELOAD_TAG=$(get_cm_image_tag "patch-config" "openfuyao-system-controller" "configmap-reload") || {
+      info_log "Failed to get configmap-reload tag"
+      return
+    }
+    info_log "Print configmap-reload tag: $CONFIGMAP_RELOAD_TAG"
+    # use input configmap-reload image tag
+    YAML_FILE="./resource/kube-prometheus/blackboxExporter-deployment.yaml"
+    IMAGE_NAME="configmap-reload"
+    yq eval "(.. | select(has(\"image\") and (.image | contains(\"$IMAGE_NAME\"))).image) |= sub(\":.*\", \":$CONFIGMAP_RELOAD_TAG\")" "$YAML_FILE" > "${YAML_FILE}.tmp" && mv -f "${YAML_FILE}.tmp" "$YAML_FILE"
+
+    KUBE_RBAC_PROXY_TAG=$(get_cm_image_tag "patch-config" "openfuyao-system-controller" "kube-rbac-proxy") || {
+      info_log "Failed to get kube-rbac-proxy tag"
+      return
+    }
+    info_log "Print kube-rbac-proxy tag: $KUBE_RBAC_PROXY_TAG"
+    # use input kube-rbac-proxy image tag
+    YAML_FILE="./resource/kube-prometheus/blackboxExporter-deployment.yaml"
+    IMAGE_NAME="kube-rbac-proxy"
+    yq eval "(.. | select(has(\"image\") and (.image | contains(\"$IMAGE_NAME\"))).image) |= sub(\":.*\", \":$KUBE_RBAC_PROXY_TAG\")" "$YAML_FILE" > "${YAML_FILE}.tmp" && mv -f "${YAML_FILE}.tmp" "$YAML_FILE"
+
+    # 处理  ./resource/kube-prometheus/kubeStateMetrics-deployment.yaml
+    KUBE_STATE_METRICS_TAG=$(get_cm_image_tag "patch-config" "openfuyao-system-controller" "kube-state-metrics") || {
+      info_log "Failed to get kube-state-metrics tag"
+      return
+    }
+    info_log "Print kube-state-metrics Tag: $KUBE_STATE_METRICS_TAG"
+    # use input kube-state-metrics image tag
+    YAML_FILE="./resource/kube-prometheus/kubeStateMetrics-deployment.yaml"
+    IMAGE_NAME="kube-state-metrics"
+    yq eval "(.. | select(has(\"image\") and (.image | contains(\"$IMAGE_NAME\"))).image) |= sub(\":.*\", \":$KUBE_STATE_METRICS_TAG\")" "$YAML_FILE" > "${YAML_FILE}.tmp" && mv -f "${YAML_FILE}.tmp" "$YAML_FILE"
+
+    KUBE_RBAC_PROXY_TAG=$(get_cm_image_tag "patch-config" "openfuyao-system-controller" "kube-rbac-proxy") || {
+      info_log "Failed to get kube-rbac-proxy tag"
+      return
+    }
+    info_log "Print kube-rbac-proxy tag: $KUBE_RBAC_PROXY_TAG"
+    # use input kube-rbac-proxy image tag
+    YAML_FILE="./resource/kube-prometheus/kubeStateMetrics-deployment.yaml"
+    IMAGE_NAME="kube-rbac-proxy"
+    yq eval "(.. | select(has(\"image\") and (.image | contains(\"$IMAGE_NAME\"))).image) |= sub(\":.*\", \":$KUBE_RBAC_PROXY_TAG\")" "$YAML_FILE" > "${YAML_FILE}.tmp" && mv -f "${YAML_FILE}.tmp" "$YAML_FILE"
 
     # 离线部署时替换镜像仓地址
     local yamlFiles=(
@@ -534,6 +701,10 @@ EOF
 
     # install Harbor Helm chart
     info_log "install Harbor Helm chart ${LOCAL_HARBOR_CHART_VERSION}..."
+
+    # use input harbor image tag
+    YAML_FILE="./resource/helm-chart-repository/harbor-local-values.yaml"
+    yq eval "(.. | select(has(\"tag\")).tag) |= \"$HARBOR_IMAGE_TAG\"" "$YAML_FILE" > "${YAML_FILE}.tmp" && mv -f "${YAML_FILE}.tmp" "$YAML_FILE"
 
     sudo sed -i "s|${FUYAO_RGISTRY}|${REGISTRY}|g" ./resource/helm-chart-repository/harbor-local-values.yaml
     sudo yq e ".harborAdminPassword = \"${HARBOR_ADMIN_PASSWORD}\"" -i ./resource/helm-chart-repository/harbor-local-values.yaml
@@ -1232,6 +1403,27 @@ function install_ingress_nginx() {
     info_log "Start installing ingress-nginx"
     create_namespace "${INGRESS_NGINX_NAMESPACE}"
     create_ingress_nginx_tls_secret
+
+    CONTROLLER_TAG=$(get_cm_image_tag "patch-config" "openfuyao-system-controller" "controller") || {
+      info_log "Failed to get controller tag"
+      return
+    }
+    info_log "Print controller Tag: $CONTROLLER_TAG"
+    # use input controller image tag
+    YAML_FILE="./resource/ingress-nginx/ingress-nginx.yaml"
+    IMAGE_NAME="controller"
+    yq eval "(.. | select(has(\"image\") and (.image | contains(\"$IMAGE_NAME\"))).image) |= sub(\":.*\", \":$CONTROLLER_TAG\")" "$YAML_FILE" > "${YAML_FILE}.tmp" && mv -f "${YAML_FILE}.tmp" "$YAML_FILE"
+
+    KUBE_WEBHOOK_CERTGEN_TAG=$(get_cm_image_tag "patch-config" "openfuyao-system-controller" "kube-webhook-certgen") || {
+      info_log "Failed to get kube-webhook-certgen tag"
+      return
+    }
+    info_log "Print kube-webhook-certgen tag: $KUBE_WEBHOOK_CERTGEN_TAG"
+    # use input kube-webhook-certgen image tag
+    YAML_FILE="./resource/ingress-nginx/ingress-nginx.yaml"
+    IMAGE_NAME="kube-webhook-certgen"
+    yq eval "(.. | select(has(\"image\") and (.image | contains(\"$IMAGE_NAME\"))).image) |= sub(\":.*\", \":$KUBE_WEBHOOK_CERTGEN_TAG\")" "$YAML_FILE" > "${YAML_FILE}.tmp" && mv -f "${YAML_FILE}.tmp" "$YAML_FILE"
+
     sudo sed -i "s|${FUYAO_RGISTRY}|${REGISTRY}|g" ./resource/ingress-nginx/ingress-nginx.yaml
     kubectl create -f ./resource/ingress-nginx/ingress-nginx.yaml
     info_log "success install ingress-nginx"
