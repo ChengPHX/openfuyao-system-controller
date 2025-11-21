@@ -1743,7 +1743,7 @@ function upload_addon_chart() {
         "ray-package"
         "logging-package"
         "npu-operator"
-        "volcano-config-service"
+        "numa-affinity-package"
         "monitoring-dashboard"
     )
 
