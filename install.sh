@@ -14,6 +14,7 @@
 source ./log.sh
 source ./consts.sh
 source ./preinstall.sh
+source ./utils.sh
 
 OS=$(echo `uname`|tr '[:upper:]' '[:lower:]')
 ARCH=$(uname -m)
