@@ -494,7 +494,7 @@ function install_helm_chart_repository() {
         spec:
           containers:
           - name: init-harbor-container
-            image: ${REGISTRY}/busybox/busybox:1.36.1
+            image: ${REGISTRY}/busybox/busybox:${BUSY_BOX_IMAGE_TAG}
             command:
               - sh
               - -c
@@ -1942,7 +1942,6 @@ main(){
     fi
 
     REGISTRY="${REGISTRY%/}"
-    BUSY_BOX_IMAGE="${REGISTRY}/busybox/busybox:1.36.1"
     BUSY_BOX_REPOSITORY="${REGISTRY}/busybox/busybox"
 
     if [ -z "${ENABLE_HTTPS}" ];then
