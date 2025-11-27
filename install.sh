@@ -14,6 +14,7 @@
 source ./log.sh
 source ./consts.sh
 source ./preinstall.sh
+source ./utils.sh
 
 OS=$(echo `uname`|tr '[:upper:]' '[:lower:]')
 ARCH=$(uname -m)
@@ -62,6 +63,8 @@ function download_charts_with_retry() {
     cd "${cur_path}" || fatal_log "Failed to change directory to ${cur_path}"
     return
 }
+
+
 
 function install_installer_website() {
     # 检查是否存在指定的 Pod,两个都有，则继续安装
@@ -254,6 +257,10 @@ function install_metrics_server() {
         return
     fi
     info_log "Start installing metrics-server"
+
+    YAML_FILE="./resource/metrics-server/metrics-server.yaml"
+    update_image_tag_from_cm "metrics-server" "$YAML_FILE"
+
     sudo sed -i "s|registry.k8s.io|${REGISTRY}|g" ./resource/metrics-server/metrics-server.yaml
 
     if [ -f "/etc/kubernetes/pki/front-proxy-ca.crt" ] && ! kubectl get secret front-proxy-ca-cert -n kube-system 2>/dev/null 1>/dev/null; then
@@ -358,6 +365,44 @@ EOF
     kubectl apply -f ./resource/kube-prometheus/kubernetes-components-service/
     info_log "Completing the installation of kube-prometheus service"
 
+    # 处理  ./resource/kube-prometheus/nodeExporter-daemonset.yaml
+    YAML_FILE="./resource/kube-prometheus/nodeExporter-daemonset.yaml"
+    update_image_tag_from_cm "node-exporter" "$YAML_FILE"
+    update_image_tag_from_cm "kube-rbac-proxy" "$YAML_FILE"
+
+    # 处理  ./resource/kube-prometheus/alertmanager-alertmanager.yaml
+    YAML_FILE="./resource/kube-prometheus/alertmanager-alertmanager.yaml"
+    update_image_tag_from_cm "alertmanager" "$YAML_FILE"
+
+    # 处理  ./resource/kube-prometheus/prometheus-prometheus.yaml
+    YAML_FILE="./resource/kube-prometheus/prometheus-prometheus.yaml"
+    update_image_tag_from_cm "prometheus" "$YAML_FILE"
+
+    # 处理  ./resource/kube-prometheus/prometheusOperator-deployment.yaml
+    YAML_FILE="./resource/kube-prometheus/prometheusOperator-deployment.yaml"
+    update_image_tag_from_cm "prometheus-operator" "$YAML_FILE"
+    update_image_tag_from_cm "kube-rbac-proxy" "$YAML_FILE"
+
+    if PROMETHEUS_CONFIG_RELOADER_TAG=$(get_cm_image_tag "patch-config" "openfuyao-system-controller" "prometheus-config-reloader"); then
+        info_log "Print prometheus-config-reloader tag: $PROMETHEUS_OPERATOR_TAG"
+        # use input prometheus-config-reloader image tag
+        YAML_FILE="./resource/kube-prometheus/prometheusOperator-deployment.yaml"
+        sed -i "s|\(--prometheus-config-reloader=[^:]*\):[^[:space:]]*|\1:$PROMETHEUS_CONFIG_RELOADER_TAG|" "$YAML_FILE"
+    else
+        info_log "No update needed for prometheus-config-reloader tag as it was not found."
+    fi
+
+    # 处理  ./resource/kube-prometheus/blackboxExporter-deployment.yaml
+    YAML_FILE="./resource/kube-prometheus/blackboxExporter-deployment.yaml"
+    update_image_tag_from_cm "blackbox-exporter" "$YAML_FILE"
+    update_image_tag_from_cm "configmap-reload" "$YAML_FILE"
+    update_image_tag_from_cm "kube-rbac-proxy" "$YAML_FILE"
+
+    # 处理  ./resource/kube-prometheus/kubeStateMetrics-deployment.yaml
+    YAML_FILE="./resource/kube-prometheus/kubeStateMetrics-deployment.yaml"
+    update_image_tag_from_cm "kube-state-metrics" "$YAML_FILE"
+    update_image_tag_from_cm "kube-rbac-proxy" "$YAML_FILE"
+
     # 离线部署时替换镜像仓地址
     local yamlFiles=(
         "./resource/kube-prometheus/nodeExporter-daemonset.yaml"
@@ -449,7 +494,7 @@ function install_helm_chart_repository() {
         spec:
           containers:
           - name: init-harbor-container
-            image: ${REGISTRY}/busybox/busybox:1.36.1
+            image: ${REGISTRY}/busybox/busybox:${BUSY_BOX_IMAGE_TAG}
             command:
               - sh
               - -c
@@ -533,7 +578,11 @@ EOF
     sudo yq e '.expose.tls.enabled = false' -i ./resource/helm-chart-repository/harbor-local-values.yaml
 
     # install Harbor Helm chart
-    info_log "install Harbor Helm chart ${LOCAL_HARBOR_CHART_VERSION}..."
+    info_log "install Harbor Helm chart ${HARBOR_CHART_VERSION}..."
+
+    # use input harbor image tag
+    YAML_FILE="./resource/helm-chart-repository/harbor-local-values.yaml"
+    yq eval "(.. | select(has(\"tag\")).tag) |= \"$HARBOR_IMAGE_TAG\"" "$YAML_FILE" > "${YAML_FILE}.tmp" && mv -f "${YAML_FILE}.tmp" "$YAML_FILE"
 
     sudo sed -i "s|${FUYAO_RGISTRY}|${REGISTRY}|g" ./resource/helm-chart-repository/harbor-local-values.yaml
     sudo yq e ".harborAdminPassword = \"${HARBOR_ADMIN_PASSWORD}\"" -i ./resource/helm-chart-repository/harbor-local-values.yaml
@@ -554,9 +603,9 @@ EOF
         echo "yes"
     fi
 
-    download_charts_with_retry "${HARBOR_CHART_NAME}" "${LOCAL_HARBOR_CHART_VERSION}"
+    download_charts_with_retry "${HARBOR_CHART_NAME}" "${HARBOR_CHART_VERSION}"
 
-    local harbor_chart_path="./${CHART_PATH}/${HARBOR_CHART_NAME}-${LOCAL_HARBOR_CHART_VERSION}.tgz"
+    local harbor_chart_path="./${CHART_PATH}/${HARBOR_CHART_NAME}-${HARBOR_CHART_VERSION}.tgz"
     # 本地有chart文件则进行离线安装
     if [ -d "${CHART_PATH}" ] && [ -f "$harbor_chart_path" ]; then
         helm install "${HARBOR_RELEASE_NAME}" "$harbor_chart_path" -n "${OPENFUYAO_SYSTEM_NAMESPACE}" -f ./resource/helm-chart-repository/harbor-local-values.yaml
@@ -1232,6 +1281,11 @@ function install_ingress_nginx() {
     info_log "Start installing ingress-nginx"
     create_namespace "${INGRESS_NGINX_NAMESPACE}"
     create_ingress_nginx_tls_secret
+
+    YAML_FILE="./resource/ingress-nginx/ingress-nginx.yaml"
+    update_image_tag_from_cm "controller" "$YAML_FILE"
+    update_image_tag_from_cm "kube-webhook-certgen" "$YAML_FILE"
+
     sudo sed -i "s|${FUYAO_RGISTRY}|${REGISTRY}|g" ./resource/ingress-nginx/ingress-nginx.yaml
     kubectl create -f ./resource/ingress-nginx/ingress-nginx.yaml
     info_log "success install ingress-nginx"
@@ -1888,7 +1942,6 @@ main(){
     fi
 
     REGISTRY="${REGISTRY%/}"
-    BUSY_BOX_IMAGE="${REGISTRY}/busybox/busybox:1.36.1"
     BUSY_BOX_REPOSITORY="${REGISTRY}/busybox/busybox"
 
     if [ -z "${ENABLE_HTTPS}" ];then
@@ -1911,6 +1964,7 @@ main(){
     install_jq
     install_helm
     install_cfssl
+    generate_var
     create_root_ca
     add_helm_repo
     reboot_pods

@@ -11,12 +11,20 @@
 # See the Mulan PSL v2 for more details.
 ###############################################################
 
+if [ "${CONSTS_SH_LOADED:-}" = "1" ]; then
+    return 0
+fi
+CONSTS_SH_LOADED=1
+
 # openFuyao官方helm chart仓
 FUYAO_REPO="oci://cr.openfuyao.cn/charts"
 # openFuyao官方harbor仓
 FUYAO_RGISTRY="cr.openfuyao.cn/openfuyao"
 
 OPENFUYAO="openFuyao"
+
+CM_PATCH_NAME="patch-config"
+CM_PATCH_NAMESPACE="openfuyao-system-controller"
 
 OPENFUYAO_IMAGE_TAG="latest"
 OPENFUYAO_CHART_VERSION="0.0.0-latest"
@@ -80,7 +88,7 @@ PLUGIN_MANAGEMENT_SERVICE_CHART_VERSION="$OPENFUYAO_CHART_VERSION"
 # user-management-operator chart 版本
 USER_MANAGEMENT_OPERATOR_CHART_VERSION="$OPENFUYAO_CHART_VERSION"
 # local-harbor chart 版本
-LOCAL_HARBOR_CHART_VERSION="$LOCAL_HARBOR_CHART_VERSION"
+HARBOR_CHART_VERSION="$LOCAL_HARBOR_CHART_VERSION"
 # web-terminal-service chart 版本
 WEB_TERMINAL_SERVICE_CHART_VERSION="$OPENFUYAO_CHART_VERSION"
 
@@ -106,7 +114,6 @@ USER_MANAGEMENT_OPERATOR_RELEASE_NAME="user-management-operator"
 HARBOR_RELEASE_NAME="local-harbor"
 # web-terminal-service release name
 WEB_TERMINAL_SERVICE_RELEASE_NAME="web-terminal-service"
-
 
 INSTALLER_WEBSITE_IMAGE_TAG="$OPENFUYAO_IMAGE_TAG"
 INSTALLER_SERVICE_IMAGE_TAG="$OPENFUYAO_IMAGE_TAG"
