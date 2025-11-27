@@ -46,6 +46,7 @@ COPY consts.sh /home/openfuyao-system/
 COPY entrypoint.sh /home/openfuyao-system/
 COPY install.sh /home/openfuyao-system/
 COPY uninstall.sh /home/openfuyao-system/
+COPY utils.sh /home/openfuyao-system/
 COPY log.sh /home/openfuyao-system/
 COPY preinstall.sh /home/openfuyao-system/
 COPY postinstall.sh /home/openfuyao-system/
