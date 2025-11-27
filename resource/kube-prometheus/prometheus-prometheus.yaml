@@ -18,7 +18,7 @@ spec:
       port: web
   enableFeatures: []
   externalLabels: {}
-  image: cr.openfuyao.cn/openfuyao/prometheus/prometheus:v2.52.01
+  image: cr.openfuyao.cn/openfuyao/prometheus/prometheus:v2.52.0
   retention: 15d
   nodeSelector:
     kubernetes.io/os: linux

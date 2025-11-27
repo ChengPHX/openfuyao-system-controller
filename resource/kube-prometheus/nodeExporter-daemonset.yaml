@@ -37,7 +37,7 @@ spec:
         - --collector.filesystem.mount-points-exclude=^/(dev|proc|sys|run/k3s/containerd/.+|var/lib/docker/.+|var/lib/kubelet/pods/.+)($|/)
         - --collector.netclass.ignored-devices=^(veth.*|[a-f0-9]{15})$
         - --collector.netdev.device-exclude=^(veth.*|[a-f0-9]{15})$
-        image: cr.openfuyao.cn/openfuyao/prometheus/node-exporter:v1.8.11
+        image: cr.openfuyao.cn/openfuyao/prometheus/node-exporter:v1.8.1
         name: node-exporter
         resources:
           limits:
@@ -72,7 +72,7 @@ spec:
           valueFrom:
             fieldRef:
               fieldPath: status.podIP
-        image: cr.openfuyao.cn/openfuyao/brancz/kube-rbac-proxy:v0.18.01
+        image: cr.openfuyao.cn/openfuyao/brancz/kube-rbac-proxy:v0.18.0
         name: kube-rbac-proxy
         ports:
         - containerPort: 9100

@@ -111,7 +111,7 @@ database:
     password:
     image:
       repository: cr.openfuyao.cn/openfuyao/harbor/harbor-db
-      tag: v2.7.1
+      tag: v2.7.0
     nodeSelector:
       fuyao-harbor-local-install-node:
         "{NODE_NAME}"
@@ -130,6 +130,6 @@ redis:
 exporter:
   image:
     repository: cr.openfuyao.cn/openfuyao/harbor/harbor-exporter
-    tag: v2.7.1
+    tag: v2.7.0
   tolerations:
     - operator: "Exists"

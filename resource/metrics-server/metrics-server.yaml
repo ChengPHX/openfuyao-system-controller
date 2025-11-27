@@ -139,7 +139,7 @@ spec:
             - --metric-resolution=15s
             - --kubelet-insecure-tls
             - --requestheader-client-ca-file=/front-proxy-certs/front-proxy-ca.crt
-          image: registry.k8s.io/metrics-server/metrics-server:v0.7.11
+          image: registry.k8s.io/metrics-server/metrics-server:v0.7.1
           imagePullPolicy: IfNotPresent
           livenessProbe:
             failureThreshold: 3
