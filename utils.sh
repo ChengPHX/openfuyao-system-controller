@@ -61,6 +61,7 @@ function generate_var() {
         "busy-box,BUSY_BOX"
         "kubectl-openfuyao,KUBECTL_OPENFUYAO"
         "oauth-proxy,OAUTH_PROXY"
+        "openfuyao-system-controller,OPENFUYAO"
     )
 
     local img_name var_prefix tag_val
@@ -100,6 +101,7 @@ function generate_var() {
             BUSY_BOX_IMAGE_TAG
             KUBECTL_OPENFUYAO_IMAGE_TAG
             OAUTH_PROXY_IMAGE_TAG
+            OPENFUYAO_IMAGE_TAG
         )
         for v in "${img_vars[@]}"; do
             eval "local val=\${$v:-}"

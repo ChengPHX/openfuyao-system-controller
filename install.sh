@@ -1985,7 +1985,8 @@ main(){
     install_installer_service
     install_metrics_server
 
-    upload_addon_chart
+    # 存在组件未就绪，暂时不同步扩展组件的chart包，代码先注释，后续会使用
+    # upload_addon_chart
 
     create_default_user
 
