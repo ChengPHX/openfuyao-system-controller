@@ -61,7 +61,7 @@ function generate_var() {
         "busy-box,BUSY_BOX"
         "kubectl-openfuyao,KUBECTL_OPENFUYAO"
         "oauth-proxy,OAUTH_PROXY"
-        "openfuyao-system-controller,OPENFUAYO"
+        "openfuyao-system-controller,OPENFUYAO"
     )
 
     local img_name var_prefix tag_val
