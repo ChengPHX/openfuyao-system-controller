@@ -1985,7 +1985,7 @@ main(){
     install_installer_service
     install_metrics_server
 
-    upload_addon_chart
+    # upload_addon_chart
 
     create_default_user
 
