@@ -1835,19 +1835,16 @@ main(){
         --harborAdminPassword)
             HARBOR_ADMIN_PASSWORD="$2"
             info_log "harborAdminPassword is ${HARBOR_ADMIN_PASSWORD}"
-            unset HARBOR_ADMIN_PASSWORD
             shift
             ;;
         --harborRegistryPassword)
             HARBOR_REGISTRY_PASSWORD="$2"
             info_log "harborRegistryPassword is ${HARBOR_REGISTRY_PASSWORD}"
-            unset HARBOR_REGISTRY_PASSWORD
             shift
             ;;
         --harborDatabasePassword)
            HARBOR_DATABASE_PASSWORD="$2"
            info_log "harborDatabasePassword is ${HARBOR_DATABASE_PASSWORD}"
-           unset HARBOR_DATABASE_PASSWORD
             shift
             ;;
         --harborRegistryPvSize)
