@@ -39,13 +39,6 @@ spec:
         - --collector.netdev.device-exclude=^(veth.*|[a-f0-9]{15})$
         image: cr.openfuyao.cn/openfuyao/prometheus/node-exporter:v1.8.1
         name: node-exporter
-        resources:
-          limits:
-            cpu: 250m
-            memory: 180Mi
-          requests:
-            cpu: 102m
-            memory: 180Mi
         securityContext:
           allowPrivilegeEscalation: false
           capabilities:
